@@ -1256,20 +1256,20 @@
  ],
  "tornado": [
   {
-   "variable": "costo_obra_m2",
-   "nombre": "Costo de obra",
-   "bajo": 408.0,
-   "alto": 552.0,
-   "van_bajo": 449432.92,
-   "van_alto": -158237.3
-  },
-  {
    "variable": "precio_m2",
    "nombre": "Precio de venta",
    "bajo": 1264.528302,
    "alto": 1545.534591,
    "van_bajo": -151107.42,
    "van_alto": 442303.04
+  },
+  {
+   "variable": "costo_obra_m2",
+   "nombre": "Costo de obra",
+   "bajo": 432.0,
+   "alto": 528.0,
+   "van_bajo": 348154.55,
+   "van_alto": -56958.93
   },
   {
    "variable": "descuento_preventa",
@@ -1332,8 +1332,11 @@
   "tir_capital_regla": 0.166782,
   "tir_proyecto_regla": 0.140754,
   "utilidad_sobre_costo_regla": 0.152888,
-  "mes_cobro_medio": 27.4,
-  "descuento_cobro_medio": 0.659454,
+  "mes_cobro_medio": 22.25,
+  "descuento_cobro_medio": 0.713156,
+  "ventas_venta_inmediata": 6031800.0,
+  "absorcion_sin_descuento": -502904.38,
+  "tasa_sin_ventaja_del_credito": 0.259575,
   "cadena": [
    {
     "clave": "sin_tiempo",

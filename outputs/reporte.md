@@ -8,9 +8,9 @@ Generado por `python -m inmobiliario report`. Se regenera igual con `make reprod
 
 Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas anuales. **Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el mercado: no son datos de ningún cliente ni de ninguna empresa.
 
-**Pagar como máximo USD 820.667 por el lote** (USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0.
+**Pagar como máximo unos USD 820 mil por el lote** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0. Es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, el máximo queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
 
-**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido.
+**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %).
 
 **Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si el precio de venta baja 4,9 % (a USD 1.336 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 7,2 % más (USD 515 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). 3 de los 4 escenarios adversos, solos, lo hacen rechazar (todos menos el de tasa del crédito +3 pp); con los cuatro juntos el precio máximo es −USD 145.523 (ni regalado alcanza la tasa exigida).
 
@@ -26,7 +26,7 @@ Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas 
 | Utilidad después del IUE | USD 814.675 | USD 686.674 |
 | Exposición máxima del capital propio | USD 1.190.598 (mes 21) | USD 1.361.265 (mes 21) |
 | Exposición máxima sin crédito | USD 2.517.424 (mes 25) | USD 2.688.091 (mes 25) |
-| Deuda máxima (tope) | USD 1.635.360 (USD 1.635.360) | USD 1.635.360 (USD 1.635.360) |
+| Deuda máxima | USD 1.635.360 (llega al tope) | USD 1.635.360 (llega al tope) |
 | Cobertura mínima con ventas firmadas | 1,47 (mes 26) | 1,47 (mes 26) |
 
 ## Supuestos
@@ -72,7 +72,7 @@ Precio de lista promedio: USD 1.405 por m² vendible; cada venta del modelo es u
 
 ## Línea base: la incidencia del terreno
 
-La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 820.667**. La regla paga USD 100.858 de más (12,3 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 86.043 y la TIR del capital, 16,7 %, menos que el 20 % exigido; la utilidad sobre costo (15,3 %) parece suficiente, pero no dice cuándo llega.
+La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 820.667**. La regla paga USD 100.858 de más (12,3 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 86.043 y la TIR del capital, 16,7 %, menos que el 20 % exigido; la utilidad sobre costo sigue siendo positiva (15,3 %), pero no dice cuándo llega.
 
 | Paso | Qué cambia | Precio máximo del terreno | Cambio |
 |---|---|---:|---:|
@@ -81,8 +81,8 @@ La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.50
 | La absorción | Al ritmo del caso base: 2,0 unidades por mes, hasta el mes 35 | USD 669.640 | −USD 408.662 |
 | La deuda | Con el crédito: 50 % de la obra al 10 % (es el precio máximo del modelo) | USD 820.667 | +USD 151.028 |
 
-- **El tiempo** (−USD 902.627). El terreno se paga en el mes 0 y el cobro medio de las ventas cae en el mes 27,4: a 20 % anual, un dólar cobrado ese mes vale 0,66 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
-- **La absorción** (−USD 408.662). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo.
+- **El tiempo** (−USD 902.627). El terreno se paga en el mes 0 y, con las 60 unidades firmadas el mes 6, el cobro medio de las ventas cae en el mes 22,2: a 20 % anual, un dólar cobrado ese mes vale 0,71 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
+- **La absorción** (−USD 408.662). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo. El paso trae además otro efecto: a este ritmo, 10 unidades se firman después de la entrega, a precio de lista sin el descuento de preventa, y las ventas pasan de USD 6.031.800 a USD 6.143.500. Sin descuento de preventa en las dos variantes, el ritmo solo restaría USD 502.904.
 - **La deuda** (+USD 151.028). El crédito cuesta 10 % y reemplaza capital que exige 20 %; además, los intereses se descuentan del IUE. Sin crédito el precio máximo sería USD 669.640.
 
 El orden importa (cada paso se mide con los anteriores ya puestos); el total no: la cadena siempre termina en el precio del modelo.
@@ -128,7 +128,7 @@ El orden importa (cada paso se mide con los anteriores ya puestos); el total no:
 | 7 | Inicio de la preventa | mes 6 | mes 14 | +8 meses | +133,3 % |
 | 8 | Tasa del crédito | 10,0 % | 24,9 % | +14,9 pp | +149,5 % |
 
-El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, lo que más mueve el VAN es el costo de obra (±15 %: de −USD 158.237 a USD 449.433) y, después, el precio de venta (±10 %: de −USD 151.107 a USD 442.303).
+El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, con los rangos elegidos, lo que más mueve el VAN es el precio de venta (±10 %: de −USD 151.107 a USD 442.303) y, después, el costo de obra (±10 %: de −USD 56.959 a USD 348.155). El precio de venta y el costo de obra se mueven el mismo ±10 % para que sus barras se puedan comparar. El ancho de cada barra depende del rango que se le da a la variable; los quiebres, no: por eso la recomendación se apoya en ellos.
 
 ## Figuras
 

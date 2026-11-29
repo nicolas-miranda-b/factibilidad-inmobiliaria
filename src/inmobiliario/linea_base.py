@@ -12,7 +12,14 @@ máximo del modelo se arma en una cadena de variantes, en este orden:
 3. **la absorción**: al ritmo del caso base;
 4. **la deuda**: con el crédito constructor. Es el precio máximo del modelo.
 
-Cada paso cambia una sola cosa; la diferencia entre pasos es lo que pesa esa cosa en ese orden.
+Cada paso cambia una sola cosa del calendario; la diferencia entre pasos es lo que pesa esa cosa en
+ese orden. El paso de la absorción trae un efecto más: al ritmo del caso base, lo que se firma después
+de la entrega va a precio de lista, sin el descuento de preventa, y las ventas suben. Para separarlo,
+se informa también cuánto restaría ese paso sin descuento de preventa (en las dos variantes).
+
+El crédito suma valor porque el capital apalancado se descuenta a la misma tasa exigida que el
+proyecto sin deuda. :func:`tasa_sin_ventaja_del_credito` da la tasa que habría que exigirle al
+capital con deuda para que el crédito no sume nada.
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from inmobiliario.config import Parametros
-from inmobiliario.flujos import flujos, precio_maximo_terreno, tasa_mensual
+from inmobiliario.flujos import ITERACIONES, FlujosMensuales, flujos, precio_maximo_terreno, tasa_mensual
 
 
 @dataclass(frozen=True)
@@ -50,8 +57,15 @@ class LineaBase:
     tir_capital_regla: float | None
     tir_proyecto_regla: float | None
     utilidad_sobre_costo_regla: float
-    mes_cobro_medio: float  # mes medio de cobro de las ventas, ponderado por lo cobrado
-    descuento_cobro_medio: float  # cuánto vale hoy un dólar cobrado en ese mes, a la tasa exigida
+    # Mes medio de cobro de las ventas en la variante «El tiempo» (todo firmado el primer mes de
+    # preventa), ponderado por lo cobrado, y cuánto vale hoy un dólar cobrado ese mes a la tasa exigida.
+    mes_cobro_medio: float
+    descuento_cobro_medio: float
+    ventas_venta_inmediata: float  # las ventas de esa variante: todo con descuento de preventa
+    absorcion_sin_descuento: float  # el cambio del paso «La absorción» sin descuento de preventa
+    # La tasa exigida al capital con crédito con la que el precio máximo baja al de sin crédito (None si
+    # el crédito no suma valor a la tasa exigida o no hay tasa en el rango que lo iguale).
+    tasa_sin_ventaja_del_credito: float | None
     cadena: tuple[Paso, ...]
     curva: tuple[PuntoCurva, ...]
 
@@ -61,12 +75,46 @@ class LineaBase:
         return self.precio_regla - self.precio_modelo
 
 
+def venta_inmediata(p: Parametros) -> Parametros:
+    """La variante «El tiempo»: las unidades firmadas el primer mes de preventa, sin crédito."""
+    return replace(p, absorcion=float(p.unidades), credito_pct=0.0)
+
+
+def mes_medio_de_cobro(f: FlujosMensuales) -> float:
+    """El mes medio de cobro de las ventas (anticipos, cuotas y escrituras), ponderado por lo cobrado."""
+    cobros = [a + c + e for a, c, e in zip(f.anticipos, f.cuotas, f.escrituras, strict=True)]
+    return sum(t * c for t, c in enumerate(cobros)) / sum(cobros)
+
+
+def tasa_sin_ventaja_del_credito(p: Parametros, tasa_maxima: float = 2.0) -> float | None:
+    """La tasa exigida al capital con crédito que deja el precio máximo igual al de sin crédito.
+
+    El precio máximo baja con la tasa exigida, así que se biseca entre la tasa del caso y
+    ``tasa_maxima``.
+    """
+    objetivo = precio_maximo_terreno(replace(p, credito_pct=0.0)).precio
+
+    def exceso(tasa: float) -> float:
+        return precio_maximo_terreno(replace(p, tasa_exigida=tasa)).precio - objetivo
+
+    bajo, alto = p.tasa_exigida, tasa_maxima
+    if exceso(bajo) <= 0 or exceso(alto) >= 0:
+        return None
+    for _ in range(ITERACIONES):
+        medio = (bajo + alto) / 2
+        if exceso(medio) > 0:
+            bajo = medio
+        else:
+            alto = medio
+    return (bajo + alto) / 2
+
+
 def cadena(p: Parametros) -> tuple[Paso, ...]:
     """Las cuatro variantes del precio máximo, de la más simple al modelo completo."""
-    venta_inmediata = replace(p, absorcion=float(p.unidades), credito_pct=0.0)
+    inmediata = venta_inmediata(p)
     variantes = (
-        ("sin_tiempo", "Sin costo del tiempo", replace(venta_inmediata, tasa_exigida=0.0)),
-        ("tiempo", "El tiempo", venta_inmediata),
+        ("sin_tiempo", "Sin costo del tiempo", replace(inmediata, tasa_exigida=0.0)),
+        ("tiempo", "El tiempo", inmediata),
         ("absorcion", "La absorción", replace(p, credito_pct=0.0)),
         ("deuda", "La deuda", p),
     )
@@ -97,8 +145,13 @@ def linea_base(p: Parametros, incidencia: float, tasas: tuple[float, ...], absor
     ventas = base.indicadores.ingresos
     precio_regla = incidencia * ventas
     con_regla = flujos(replace(p, precio_terreno=precio_regla)).indicadores
-    cobros = [a + c + e for a, c, e in zip(base.anticipos, base.cuotas, base.escrituras, strict=True)]
-    mes_medio = sum(t * c for t, c in enumerate(cobros)) / sum(cobros)
+    inmediata = venta_inmediata(p)
+    f_inmediata = flujos(inmediata)
+    mes_medio = mes_medio_de_cobro(f_inmediata)
+    sin_descuento = (
+        precio_maximo_terreno(replace(p, credito_pct=0.0, descuento_preventa=0.0)).precio
+        - precio_maximo_terreno(replace(inmediata, descuento_preventa=0.0)).precio
+    )
     pasos = cadena(p)
     return LineaBase(
         incidencia=incidencia,
@@ -112,6 +165,9 @@ def linea_base(p: Parametros, incidencia: float, tasas: tuple[float, ...], absor
         utilidad_sobre_costo_regla=con_regla.utilidad_sobre_costo,
         mes_cobro_medio=mes_medio,
         descuento_cobro_medio=(1 + tasa_mensual(p.tasa_exigida)) ** -mes_medio,
+        ventas_venta_inmediata=f_inmediata.indicadores.ingresos,
+        absorcion_sin_descuento=sin_descuento,
+        tasa_sin_ventaja_del_credito=tasa_sin_ventaja_del_credito(p),
         cadena=pasos,
         curva=curva(p, tasas, absorcion_lenta),
     )

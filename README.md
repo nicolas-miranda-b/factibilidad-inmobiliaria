@@ -31,7 +31,7 @@ of thumb test the answer; an Excel workbook written with live formulas reproduce
 `make reproducir` regenerates every number, sentence and figure below. Every input is an assumption.
 
 <!-- cifras-ingles:inicio -->
-**Answer** (every figure is an assumption; USD, monthly cash flows): pay at most **USD 820,667** for the lot (USD 513 per m² of land, 13.4 % of sales), the price at which the developer's equity earns exactly its 20 % hurdle. At the seller's asking price (USD 650,000) the equity NPV is USD 145,598, the equity IRR 26.8 % and the unlevered project IRR 20.5 %, with peak equity of USD 1,190,598. The deal is rejected if sale prices drop 4.9 % or construction costs rise 7.2 %; 3 of the 4 single adverse scenarios turn the NPV negative. The market rule of thumb (land = 15 % of sales) would pay USD 921,525, USD 100,858 more than the model: it ignores the time between paying for the land and collecting the sales, the absorption pace and the construction loan. An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell.
+**Answer** (every figure is an assumption; USD, monthly cash flows): pay at most **about USD 820,000** for the lot (USD 820,667 under these assumptions; USD 513 per m² of land, 13.4 % of sales), the price at which the developer's equity earns exactly its 20 % hurdle. At the seller's asking price (USD 650,000) the equity NPV is USD 145,598, the equity IRR 26.8 % and the unlevered project IRR 20.5 %, with peak equity of USD 1,190,598. The deal is rejected if sale prices drop 4.9 % or construction costs rise 7.2 %; 3 of the 4 single adverse scenarios turn the NPV negative. The market rule of thumb (land = 15 % of sales) would pay USD 921,525, USD 100,858 more than the model: it ignores the time between paying for the land and collecting the sales, the absorption pace and the construction loan. An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell.
 <!-- cifras-ingles:fin -->
 
 ## La pregunta
@@ -49,9 +49,9 @@ un edificio de 60 departamentos y quiere saber dos cosas antes de ofertar:
 <!-- cifras:inicio -->
 Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas anuales. **Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el mercado: no son datos de ningún cliente ni de ninguna empresa.
 
-**Pagar como máximo USD 820.667 por el lote** (USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0.
+**Pagar como máximo unos USD 820 mil por el lote** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0. Es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, el máximo queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
 
-**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido.
+**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %).
 
 **Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si el precio de venta baja 4,9 % (a USD 1.336 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 7,2 % más (USD 515 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). 3 de los 4 escenarios adversos, solos, lo hacen rechazar (todos menos el de tasa del crédito +3 pp); con los cuatro juntos el precio máximo es −USD 145.523 (ni regalado alcanza la tasa exigida).
 
@@ -67,7 +67,7 @@ Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas 
 | Utilidad después del IUE | USD 814.675 | USD 686.674 |
 | Exposición máxima del capital propio | USD 1.190.598 (mes 21) | USD 1.361.265 (mes 21) |
 | Exposición máxima sin crédito | USD 2.517.424 (mes 25) | USD 2.688.091 (mes 25) |
-| Deuda máxima (tope) | USD 1.635.360 (USD 1.635.360) | USD 1.635.360 (USD 1.635.360) |
+| Deuda máxima | USD 1.635.360 (llega al tope) | USD 1.635.360 (llega al tope) |
 | Cobertura mínima con ventas firmadas | 1,47 (mes 26) | 1,47 (mes 26) |
 <!-- cifras:fin -->
 
@@ -204,7 +204,7 @@ ventas del proyecto** (la incidencia del terreno). Se usa X = 15 %, un valor hab
 **rotulado como supuesto**: la incidencia de la zona es un dato a confirmar con el mercado.
 
 <!-- cifras-linea-base:inicio -->
-La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 820.667**. La regla paga USD 100.858 de más (12,3 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 86.043 y la TIR del capital, 16,7 %, menos que el 20 % exigido; la utilidad sobre costo (15,3 %) parece suficiente, pero no dice cuándo llega.
+La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 820.667**. La regla paga USD 100.858 de más (12,3 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 86.043 y la TIR del capital, 16,7 %, menos que el 20 % exigido; la utilidad sobre costo sigue siendo positiva (15,3 %), pero no dice cuándo llega.
 
 | Paso | Qué cambia | Precio máximo del terreno | Cambio |
 |---|---|---:|---:|
@@ -213,8 +213,8 @@ La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.50
 | La absorción | Al ritmo del caso base: 2,0 unidades por mes, hasta el mes 35 | USD 669.640 | −USD 408.662 |
 | La deuda | Con el crédito: 50 % de la obra al 10 % (es el precio máximo del modelo) | USD 820.667 | +USD 151.028 |
 
-- **El tiempo** (−USD 902.627). El terreno se paga en el mes 0 y el cobro medio de las ventas cae en el mes 27,4: a 20 % anual, un dólar cobrado ese mes vale 0,66 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
-- **La absorción** (−USD 408.662). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo.
+- **El tiempo** (−USD 902.627). El terreno se paga en el mes 0 y, con las 60 unidades firmadas el mes 6, el cobro medio de las ventas cae en el mes 22,2: a 20 % anual, un dólar cobrado ese mes vale 0,71 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
+- **La absorción** (−USD 408.662). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo. El paso trae además otro efecto: a este ritmo, 10 unidades se firman después de la entrega, a precio de lista sin el descuento de preventa, y las ventas pasan de USD 6.031.800 a USD 6.143.500. Sin descuento de preventa en las dos variantes, el ritmo solo restaría USD 502.904.
 - **La deuda** (+USD 151.028). El crédito cuesta 10 % y reemplaza capital que exige 20 %; además, los intereses se descuentan del IUE. Sin crédito el precio máximo sería USD 669.640.
 
 El orden importa (cada paso se mide con los anteriores ya puestos); el total no: la cadena siempre termina en el precio del modelo.
@@ -288,7 +288,7 @@ calendario, el crédito y el IUE). Las variables en meses se recorren de a un me
 | 7 | Inicio de la preventa | mes 6 | mes 14 | +8 meses | +133,3 % |
 | 8 | Tasa del crédito | 10,0 % | 24,9 % | +14,9 pp | +149,5 % |
 
-El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, lo que más mueve el VAN es el costo de obra (±15 %: de −USD 158.237 a USD 449.433) y, después, el precio de venta (±10 %: de −USD 151.107 a USD 442.303).
+El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, con los rangos elegidos, lo que más mueve el VAN es el precio de venta (±10 %: de −USD 151.107 a USD 442.303) y, después, el costo de obra (±10 %: de −USD 56.959 a USD 348.155). El precio de venta y el costo de obra se mueven el mismo ±10 % para que sus barras se puedan comparar. El ancho de cada barra depende del rango que se le da a la variable; los quiebres, no: por eso la recomendación se apoya en ellos.
 <!-- cifras-sensibilidad:fin -->
 
 ![Precio máximo del terreno en cada escenario adverso contra el precio pedido](docs/img/escenarios.png)
@@ -309,14 +309,19 @@ El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta
   avanza la obra y sin riesgo cambiario.
 - **El crédito es simple.** Sin comisión de apertura, sin preventa mínima antes del primer
   desembolso, sin garantías ni fideicomiso; el banco desembolsa una fracción fija de cada avance.
+- **La misma tasa exigida con y sin deuda.** El crédito sube el precio máximo porque reemplaza
+  capital que exige 20 % con deuda al 10 %. Pero el capital con deuda corre más riesgo y un socio
+  le exigiría más: la [Recomendación](#recomendación) dice con qué tasa el crédito deja de sumar.
 - **Impuestos simplificados** (ver [Datos y licencias](#datos-y-licencias)): el IUE se paga una sola
   vez al cierre y no hay IVA, crédito fiscal ni impuesto municipal a la transferencia.
 - **Sin resciliaciones ni morosidad**: cada comprador paga todo a tiempo.
 - **Una variable a la vez** en los quiebres y el tornado; la combinación está solo en el escenario
-  pesimista.
+  pesimista. El tornado depende además del rango que se le da a cada variable (el precio y el
+  costo se mueven el mismo ±10 %); los quiebres, no.
 - **La TIR puede no ser única** cuando el flujo cambia de signo más de una vez (el IUE al cierre
-  deja negativo el último mes). En los casos del README el VAN baja con la tasa en todo el rango
-  probado y la TIR es una sola; con pérdidas hay que leerla con cuidado.
+  deja negativo el último mes). En el caso base y en los cuatro escenarios simples el VAN baja con
+  la tasa entre −50 % y +60 % anual (lo prueba `tests/test_flujos.py`) y la TIR es una sola; con
+  pérdidas hay que leerla con cuidado.
 
 ## Qué haría falta con datos reales
 
@@ -348,6 +353,10 @@ make reproducir   # build + report + export-web, unos 10 segundos
 make check        # ruff, formato, mypy estricto y pytest (unos 40 s: evalúa la planilla de Excel)
 ```
 
+En Windows, sin `make`: `.venv\Scripts\pip install -e ".[dev]"` y después
+`python -m inmobiliario build`, `report` y `export-web` (es lo que corre `make reproducir`); `make
+check` son `ruff check src tests`, `ruff format --check src tests`, `mypy` y `pytest`.
+
 | Comando | Qué escribe |
 |---|---|
 | `python -m inmobiliario build` | En `outputs/`: `flujos_mensuales.csv`, `escenarios.csv`, `quiebres.csv`, `tornado.csv`, `linea_base.csv`, `curva_tasa.csv`, `resumen.json` y `evaluacion.xlsx` (la planilla con fórmulas) |
@@ -355,7 +364,8 @@ make check        # ruff, formato, mypy estricto y pytest (unos 40 s: evalúa la
 | `python -m inmobiliario export-web` | `outputs/web/inmobiliario.json` para la página, y comprueba su forma |
 
 Todo es determinista (no hay azar): dos corridas seguidas dan archivos idénticos, la planilla
-incluida. Para cambiar un supuesto, se edita `src/inmobiliario/config.py` y se corre
+incluida. En Windows salen las mismas salidas y el mismo README (el repo fija el fin de línea LF en
+`.gitattributes`); solo las figuras PNG cambian algunos bytes según el sistema. Para cambiar un supuesto, se edita `src/inmobiliario/config.py` y se corre
 `make reproducir`: las cifras, las frases y las figuras del README se regeneran.
 
 ## Para el desarrollador de la página
@@ -439,7 +449,11 @@ linea_base: {
   regla: texto, incidencia: número,
   ventas, precio_regla, precio_modelo, precio_pedido, diferencia: número,
   van_regla: número, tir_capital_regla, tir_proyecto_regla: número | null,
-  utilidad_sobre_costo_regla, mes_cobro_medio, descuento_cobro_medio: número,
+  utilidad_sobre_costo_regla: número,
+  mes_cobro_medio, descuento_cobro_medio: número,   # de la variante «El tiempo»: todo firmado el mes N
+  ventas_venta_inmediata: número,      # las ventas de esa variante (todo con descuento de preventa)
+  absorcion_sin_descuento: número,     # el cambio del paso «absorcion» sin descuento de preventa
+  tasa_sin_ventaja_del_credito: número | null,   # tasa exigida con crédito que iguala el máximo sin crédito
   cadena: [{ clave: "sin_tiempo" | "tiempo" | "absorcion" | "deuda", nombre: texto,
              precio, cambio: número }],
   curva: [{ tasa, con_credito, sin_credito, absorcion_lenta: número }]   # tasa exigida de 8 % a 30 %

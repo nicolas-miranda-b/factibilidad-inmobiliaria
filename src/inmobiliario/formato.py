@@ -20,6 +20,11 @@ def usd_miles(valor: float) -> str:
     return f"{signo}USD {miles(abs(valor) / 1e3)} mil"
 
 
+def usd_redondo(valor: float, paso: float = 10_000.0) -> str:
+    """820667 -> "USD 820 mil": redondeado a ``paso`` (las cifras de titular, sin falsa precisión)."""
+    return usd_miles(round(valor / paso) * paso)
+
+
 def millones(valor: float, decimales: int = 2) -> str:
     """6143500 -> "USD 6,14 millones"."""
     return f"USD {valor / 1e6:.{decimales}f} millones".replace(".", ",")

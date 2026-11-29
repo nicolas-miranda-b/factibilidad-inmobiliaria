@@ -204,6 +204,9 @@ def inmobiliario_json(res: Resultado) -> dict[str, Any]:
         "utilidad_sobre_costo_regla": round(lb.utilidad_sobre_costo_regla, 6),
         "mes_cobro_medio": round(lb.mes_cobro_medio, 2),
         "descuento_cobro_medio": round(lb.descuento_cobro_medio, 6),
+        "ventas_venta_inmediata": round(lb.ventas_venta_inmediata, 2),
+        "absorcion_sin_descuento": round(lb.absorcion_sin_descuento, 2),
+        "tasa_sin_ventaja_del_credito": redondeo(lb.tasa_sin_ventaja_del_credito, 6),
         "cadena": [
             {"clave": x.clave, "nombre": x.nombre, "precio": round(x.precio, 2), "cambio": round(x.cambio, 2)}
             for x in lb.cadena

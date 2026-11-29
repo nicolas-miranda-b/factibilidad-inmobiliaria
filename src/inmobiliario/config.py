@@ -204,10 +204,12 @@ class Variable:
     entera: bool = False
 
 
+# El precio de venta y el costo de obra se mueven el mismo ±10 % en el tornado, para que sus barras se
+# puedan comparar (el escenario de costo, en cambio, usa +15 %: la obra se pasa más de lo que baja el precio).
 VARIABLES: tuple[Variable, ...] = (
     Variable("precio_m2", "Precio de venta", "USD por m² vendible", -1, 0.10, True, 400.0),
     Variable("absorcion", "Absorción", "unidades por mes", -1, 0.30, True, 0.2),
-    Variable("costo_obra_m2", "Costo de obra", "USD por m² construido", +1, 0.15, True, 1_500.0),
+    Variable("costo_obra_m2", "Costo de obra", "USD por m² construido", +1, 0.10, True, 1_500.0),
     Variable("meses_obra", "Plazo de obra", "meses", +1, 4.0, False, 72.0, entera=True),
     Variable("mes_inicio_preventa", "Inicio de la preventa", "mes", +1, 3.0, False, 60.0, entera=True),
     Variable("descuento_preventa", "Descuento de preventa", "fracción de la lista", +1, 0.05, False, 0.60),
