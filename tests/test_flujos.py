@@ -9,13 +9,16 @@ from dataclasses import replace
 import pytest
 
 from inmobiliario.config import (
+    ESCENARIOS,
     M2_VENDIBLES,
     PRECIO_M2_PROMEDIO,
     TIPOLOGIAS,
     UNIDADES,
+    Escenario,
     Parametros,
 )
 from inmobiliario.flujos import FlujosMensuales, curva_s, flujos, tasa_mensual, tir, van
+from inmobiliario.sensibilidad import aplicar
 from inmobiliario.validacion import (
     CASO_A,
     CASO_B,
@@ -142,13 +145,29 @@ def test_el_tope_corta_los_desembolsos_cuando_se_capitalizan_intereses(parametro
     assert sum(f.desembolsos) < i.tope_credito  # porque parte del tope son intereses
 
 
+# Tasas anuales de −50 % a +60 %, también negativas. Más arriba deja de valer en algún caso: con todo
+# vendido contra entrega, el IUE del último mes hace que el VAN vuelva a subir pasado el 90 %.
+TASAS_MONOTONIA = [r / 100 for r in range(-50, 61, 2)]
+
+
+def _van_baja_con_la_tasa(f: FlujosMensuales) -> bool:
+    for flujo in (f.flujo_capital, f.flujo_proyecto):
+        valores = [van(flujo, tasa_mensual(r)) for r in TASAS_MONOTONIA]
+        if not all(b < a for a, b in itertools.pairwise(valores)):
+            return False
+    return True
+
+
 @pytest.mark.parametrize("clave", sorted(set(VARIANTES) - {"perdida"}))
 def test_el_van_baja_si_sube_la_tasa(clave: str) -> None:
     """Para un flujo de inversión (pone primero, recibe después). Con pérdida no tiene por qué."""
-    f = flujos(_caso(clave))
-    for flujo in (f.flujo_capital, f.flujo_proyecto):
-        valores = [van(flujo, tasa_mensual(r / 100)) for r in range(0, 61, 2)]
-        assert all(b < a for a, b in itertools.pairwise(valores))
+    assert _van_baja_con_la_tasa(flujos(_caso(clave)))
+
+
+@pytest.mark.parametrize("escenario", [e for e in ESCENARIOS if e.clave != "pesimista"], ids=lambda e: e.clave)
+def test_el_van_baja_si_sube_la_tasa_en_los_escenarios(escenario: Escenario, parametros: Parametros) -> None:
+    """Los escenarios adversos del README, solos (la combinación pesimista da pérdida: ahí no tiene por qué)."""
+    assert _van_baja_con_la_tasa(flujos(aplicar(parametros, escenario)))
 
 
 def test_van_con_la_tasa_exigida(parametros: Parametros) -> None:
