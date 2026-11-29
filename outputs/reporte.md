@@ -1,0 +1,145 @@
+# Reporte: cuánto pagar por un terreno
+
+> Caso simulado: el proyecto, los precios, los costos, el crédito y los impuestos son supuestos a confirmar con el mercado; no son datos de ningún cliente ni de ninguna empresa.
+
+Generado por `python -m inmobiliario report`. Se regenera igual con `make reproducir`.
+
+## Recomendación
+
+Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas anuales. **Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el mercado: no son datos de ningún cliente ni de ninguna empresa.
+
+**Pagar como máximo USD 820.667 por el lote** (USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0.
+
+**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido.
+
+**Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si el precio de venta baja 4,9 % (a USD 1.336 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 7,2 % más (USD 515 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). 3 de los 4 escenarios adversos, solos, lo hacen rechazar (todos menos el de tasa del crédito +3 pp); con los cuatro juntos el precio máximo es −USD 145.523 (ni regalado alcanza la tasa exigida).
+
+**Antes de firmar, conviene cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora).** La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 100.858 más que el modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
+
+|  | Al precio pedido (USD 650.000) | Al precio máximo (USD 820.667) |
+|---|---:|---:|
+| **VAN del capital a 20 %** | **USD 145.598** | **USD 0** |
+| TIR del capital propio (con el crédito) | 26,8 % | 20,0 % |
+| TIR del proyecto (sin deuda) | 20,5 % | 16,3 % |
+| VAN del proyecto (sin deuda) | USD 16.755 | −USD 128.843 |
+| Utilidad sobre costo (antes del IUE) | 21,5 % | 17,5 % |
+| Utilidad después del IUE | USD 814.675 | USD 686.674 |
+| Exposición máxima del capital propio | USD 1.190.598 (mes 21) | USD 1.361.265 (mes 21) |
+| Exposición máxima sin crédito | USD 2.517.424 (mes 25) | USD 2.688.091 (mes 25) |
+| Deuda máxima (tope) | USD 1.635.360 (USD 1.635.360) | USD 1.635.360 (USD 1.635.360) |
+| Cobertura mínima con ventas firmadas | 1,47 (mes 26) | 1,47 (mes 26) |
+
+## Supuestos
+
+| Supuesto | Valor | Unidad | Qué es |
+|---|---:|---|---|
+| Precio que pide el vendedor del lote, al contado en el mes 0 (`precio_terreno`) | USD 650.000 | USD | supuesto a confirmar con el mercado |
+| Superficie del lote (`superficie_lote_m2`) | 1.600 m² | m² | supuesto a confirmar con el mercado |
+| Departamentos (`unidades`) | 60 | unidades | sale de la mezcla de tipologías |
+| Superficie vendible (`m2_vendibles`) | 4.770 m² | m² | sale de la mezcla de tipologías |
+| Superficie construida (vendible / 0,70) (`m2_construidos`) | 6.814 m² | m² | supuesto a confirmar con el mercado |
+| Precio de lista promedio (`precio_m2`) | USD 1.405 | USD por m² vendible | supuesto a confirmar con el mercado |
+| Costo de obra (gruesa, fina e instalaciones) (`costo_obra_m2`) | USD 480 | USD por m² construido | supuesto a confirmar con el mercado |
+| Proyecto, estudios y permisos (`proyecto_pct`) | 6 % | fracción del costo de obra | supuesto a confirmar con el mercado |
+| Meses de proyecto y permisos (del mes 1) (`meses_proyecto`) | 6 | meses | supuesto a confirmar con el mercado |
+| Plazo de obra (curva en S) (`meses_obra`) | 24 | meses | supuesto a confirmar con el mercado |
+| Mes en que empieza la preventa (`mes_inicio_preventa`) | 6 | mes | supuesto a confirmar con el mercado |
+| Absorción (ritmo de ventas) (`absorcion`) | 2,0 | unidades por mes | supuesto a confirmar con el mercado |
+| Descuento de preventa sobre la lista (`descuento_preventa`) | 10 % | fracción | supuesto a confirmar con el mercado |
+| Anticipo de la preventa, al firmar (`anticipo`) | 20 % | fracción del precio | supuesto a confirmar con el mercado |
+| Cuotas de la preventa según el avance de obra (`cuotas_avance`) | 30 % | fracción del precio | supuesto a confirmar con el mercado |
+| Comisión de venta, al firmar (`comision`) | 3 % | fracción del precio | supuesto a confirmar con el mercado |
+| Marketing, mientras quedan unidades por vender (`marketing_mes`) | USD 5.000 | USD al mes | supuesto a confirmar con el mercado |
+| Gastos generales (gerencia y oficina), del mes 1 al cierre (`gastos_generales_mes`) | USD 7.000 | USD al mes | supuesto a confirmar con el mercado |
+| IT, sobre lo cobrado (`it`) | 3 % | fracción | simplificación: el tratamiento real lo define el contador |
+| IUE, sobre la utilidad, al cierre (`iue`) | 25 % | fracción | simplificación: el tratamiento real lo define el contador |
+| Crédito constructor: tope y parte financiada de cada avance (`credito_pct`) | 50 % | fracción del costo de obra | supuesto a confirmar con el mercado |
+| Tasa del crédito (nominal; 1/12 por mes) (`tasa_credito`) | 10 % | anual | supuesto a confirmar con el mercado |
+| Intereses capitalizados (1) o pagados cada mes (0) (`capitalizar_intereses`) | sí | sí o no | supuesto a confirmar con el mercado |
+| Parte de cada cobro de escritura que repaga el crédito (`repago_escrituras`) | 100 % | fracción | supuesto a confirmar con el mercado |
+| Meses después de la entrega para pagar el saldo del crédito (`meses_repago`) | 12 | meses | supuesto a confirmar con el mercado |
+| Tasa exigida al capital propio (efectiva) (`tasa_exigida`) | 20 % | anual | decisión del desarrollador (supuesto) |
+
+**La mezcla de tipologías** (60 departamentos, 4.770 m² vendibles, 6.814 m² construidos con una eficiencia de 70 %):
+
+| Tipología | Unidades | m² por unidad | Precio de lista por m² | Precio de lista por unidad |
+|---|---:|---:|---:|---:|
+| 1 dormitorio | 18 | 55 | USD 1.480 | USD 81.400 |
+| 2 dormitorios | 30 | 80 | USD 1.400 | USD 112.000 |
+| 3 dormitorios | 12 | 115 | USD 1.360 | USD 156.400 |
+
+Precio de lista promedio: USD 1.405 por m² vendible; cada venta del modelo es una unidad promedio de la mezcla (USD 111.700 de lista). Calendario que sale de los supuestos: proyecto y permisos en los meses 1 a 6, obra del 7 al 30, preventa desde el 6 (50 unidades antes de la entrega), entrega en el 31, última venta en el 35 y cierre en el 35.
+
+## Línea base: la incidencia del terreno
+
+La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 820.667**. La regla paga USD 100.858 de más (12,3 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 86.043 y la TIR del capital, 16,7 %, menos que el 20 % exigido; la utilidad sobre costo (15,3 %) parece suficiente, pero no dice cuándo llega.
+
+| Paso | Qué cambia | Precio máximo del terreno | Cambio |
+|---|---|---:|---:|
+| Sin costo del tiempo | Tasa exigida 0 %, las 60 unidades firmadas el mes 6, sin crédito: el precio que deja utilidad cero | USD 1.980.929 |  |
+| El tiempo | La misma venta, a la tasa exigida de 20 % | USD 1.078.302 | −USD 902.627 |
+| La absorción | Al ritmo del caso base: 2,0 unidades por mes, hasta el mes 35 | USD 669.640 | −USD 408.662 |
+| La deuda | Con el crédito: 50 % de la obra al 10 % (es el precio máximo del modelo) | USD 820.667 | +USD 151.028 |
+
+- **El tiempo** (−USD 902.627). El terreno se paga en el mes 0 y el cobro medio de las ventas cae en el mes 27,4: a 20 % anual, un dólar cobrado ese mes vale 0,66 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
+- **La absorción** (−USD 408.662). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo.
+- **La deuda** (+USD 151.028). El crédito cuesta 10 % y reemplaza capital que exige 20 %; además, los intereses se descuentan del IUE. Sin crédito el precio máximo sería USD 669.640.
+
+El orden importa (cada paso se mide con los anteriores ya puestos); el total no: la cadena siempre termina en el precio del modelo.
+
+## Validación
+
+| Caso | Qué se compara | A mano | Modelo |
+|---|---|---:|---:|
+| A: una venta | Flujo | −1.000; 0; 0; 1.331 | −1.000; 0; 0; 1.331 |
+| A: una venta | TIR mensual | 10,0000 % | 10,0000 % |
+| A: una venta | VAN a 10 % mensual | 0,00 | 0,00 |
+| B: todos los componentes | 21 series × 5 meses | 105 valores | 105 iguales |
+| B: todos los componentes | VAN del capital a 1 % mensual | 325,76 | 325,76 |
+| B: todos los componentes | Exposición máxima | 430,40 (mes 2) | 430,40 (mes 2) |
+| B: todos los componentes | Cobertura mínima | 2,925 (mes 3) | 2,925 (mes 3) |
+| B: todos los componentes | Precio máximo del terreno | 728,77 | 728,77 |
+
+**La planilla** `outputs/evaluacion.xlsx` tiene el caso base con 1.268 fórmulas de Excel: 36 meses × 34 columnas en «Flujos» y los indicadores con `=NPV(...)` e `=IRR(...)` en «Indicadores». Ningún flujo está copiado de Python: solo los supuestos son valores. `tests/test_planilla.py` la evalúa con la librería [`formulas`](https://pypi.org/project/formulas/) (un motor de cálculo de Excel en Python, independiente de este código) y compara cada celda de cada mes y cada indicador con el modelo, en el caso base y en otros tres casos (intereses pagados, venta solo contra entrega y la combinación pesimista).
+
+## Sensibilidad
+
+**Escenarios adversos**, al precio pedido de USD 650.000 (VAN del capital a 20 %):
+
+| Escenario | VAN del capital | TIR del capital | TIR del proyecto | Precio máximo del terreno | ¿Se compra al precio pedido? |
+|---|---:|---:|---:|---:|:-:|
+| Caso base | USD 145.598 | 26,8 % | 20,5 % | USD 820.667 | sí |
+| Precio de venta −10 % | −USD 151.107 | 12,8 % | 11,1 % | USD 472.874 | **no** |
+| Absorción 30 % más lenta | −USD 52.097 | 18,2 % | 15,6 % | USD 590.761 | **no** |
+| Costo de obra +15 % | −USD 158.237 | 12,8 % | 11,0 % | USD 464.517 | **no** |
+| Tasa del crédito +3 pp | USD 117.377 | 25,5 % | 20,5 % | USD 787.588 | sí |
+| Combinación pesimista (las cuatro juntas) | −USD 713.665 | −2,3 % | 1,7 % | −USD 145.523 | **no** |
+
+**Quiebres**: cuánto tiene que moverse cada variable, sola, para que el VAN del capital cruce cero al precio pedido, de la más cercana a la más lejana (por cambio relativo).
+
+| # | Variable | Caso base | Quiebre | Cambio | Cambio relativo |
+|---:|---|---:|---:|---:|---:|
+| 1 | Precio de venta | USD 1.405 por m² | USD 1.336 por m² | −4,9 % | −4,9 % |
+| 2 | Costo de obra | USD 480 por m² | USD 515 por m² | +7,2 % | +7,2 % |
+| 3 | Absorción | 2,00 unidades por mes | 1,50 unidades por mes | −25,0 % | −25,0 % |
+| 4 | Tasa exigida al capital | 20,0 % | 26,8 % | +6,8 pp | +34,2 % |
+| 5 | Plazo de obra | 24 meses | 33 meses | +9 meses | +37,5 % |
+| 6 | Descuento de preventa | 10,0 % | 15,3 % | +5,3 pp | +52,7 % |
+| 7 | Inicio de la preventa | mes 6 | mes 14 | +8 meses | +133,3 % |
+| 8 | Tasa del crédito | 10,0 % | 24,9 % | +14,9 pp | +149,5 % |
+
+El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, lo que más mueve el VAN es el costo de obra (±15 %: de −USD 158.237 a USD 449.433) y, después, el precio de venta (±10 %: de −USD 151.107 a USD 442.303).
+
+## Figuras
+
+![Caja mensual por componente y caja acumulada](../docs/img/flujos.png)
+
+![Saldo del crédito, tope y cobertura con ventas firmadas](../docs/img/deuda.png)
+
+![De la regla al precio máximo del modelo, paso a paso](../docs/img/linea_base.png)
+
+![Precio máximo del terreno según la tasa exigida](../docs/img/precio_tasa.png)
+
+![Precio máximo del terreno en cada escenario adverso](../docs/img/escenarios.png)
+
+![Tornado del VAN del capital al precio pedido](../docs/img/tornado.png)

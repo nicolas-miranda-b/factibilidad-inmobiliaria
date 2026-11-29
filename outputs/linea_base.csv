@@ -1,0 +1,7 @@
+paso,nombre,precio_usd,cambio_usd
+regla,Regla: 15 % de las ventas,921525.00,
+pedido,Precio que pide el vendedor,650000.00,
+sin_tiempo,Sin costo del tiempo,1980928.80,0.00
+tiempo,El tiempo,1078302.12,-902626.68
+absorcion,La absorción,669639.64,-408662.48
+deuda,La deuda,820667.27,151027.63

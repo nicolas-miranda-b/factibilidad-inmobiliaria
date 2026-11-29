@@ -1,0 +1,7 @@
+escenario,nombre,van_usd,tir_proyecto,tir_capital,precio_maximo_terreno_usd,metodo_precio_maximo,conviene_al_precio_pedido,cobertura_minima,mes_cierre
+base,Caso base,145597.81,0.205338,0.268399,820667.27,cerrado,si,1.4731,35
+precio,Precio de venta −10 %,-151107.42,0.111022,0.127797,472874.46,cerrado,no,1.3258,35
+absorcion,Absorción 30 % más lenta,-52097.00,0.155584,0.182215,590760.94,cerrado,no,1.0312,48
+costo,Costo de obra +15 %,-158237.30,0.110353,0.128251,464516.94,cerrado,no,1.2809,35
+tasa,Tasa del crédito +3 pp,117377.21,0.205338,0.255259,787587.56,cerrado,si,1.4618,35
+pesimista,Combinación pesimista (las cuatro juntas),-713665.05,0.016546,-0.023420,-145522.67,biseccion,no,0.0000,48

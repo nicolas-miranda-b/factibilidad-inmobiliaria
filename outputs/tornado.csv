@@ -1,0 +1,9 @@
+variable,nombre,valor_bajo,valor_alto,van_bajo_usd,van_alto_usd,van_base_usd
+costo_obra_m2,Costo de obra,408.000000,552.000000,449432.92,-158237.30,145597.81
+precio_m2,Precio de venta,1264.528302,1545.534591,-151107.42,442303.04,145597.81
+descuento_preventa,Descuento de preventa,0.050000,0.150000,283663.02,7532.60,145597.81
+absorcion,Absorción,1.400000,2.600000,-52097.00,198883.54,145597.81
+meses_obra,Plazo de obra,20.000000,28.000000,210390.71,68511.96,145597.81
+tasa_exigida,Tasa exigida al capital,0.170000,0.230000,219845.90,77990.10,145597.81
+mes_inicio_preventa,Inicio de la preventa,3.000000,9.000000,184832.86,94519.54,145597.81
+tasa_credito,Tasa del crédito,0.070000,0.130000,173180.93,117377.21,145597.81

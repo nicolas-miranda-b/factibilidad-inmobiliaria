@@ -1,0 +1,9 @@
+variable,nombre,unidad,base,quiebre,cambio,cambio_relativo
+precio_m2,Precio de venta,USD por m² vendible,1405.031447,1336.084398,-68.947049,-0.049072
+costo_obra_m2,Costo de obra,USD por m² construido,480.000000,514.502406,34.502406,0.071880
+absorcion,Absorción,unidades por mes,2.000000,1.500159,-0.499841,-0.249920
+tasa_exigida,Tasa exigida al capital,anual,0.200000,0.268399,0.068399,0.341995
+meses_obra,Plazo de obra,meses,24.000000,33.000000,9.000000,0.375000
+descuento_preventa,Descuento de preventa,fracción de la lista,0.100000,0.152728,0.052728,0.527279
+mes_inicio_preventa,Inicio de la preventa,mes,6.000000,14.000000,8.000000,1.333333
+tasa_credito,Tasa del crédito,anual,0.100000,0.249456,0.149456,1.494559
