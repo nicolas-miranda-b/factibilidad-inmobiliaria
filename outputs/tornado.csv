@@ -1,6 +1,6 @@
 variable,nombre,valor_bajo,valor_alto,van_bajo_usd,van_alto_usd,van_base_usd
-costo_obra_m2,Costo de obra,408.000000,552.000000,449432.92,-158237.30,145597.81
 precio_m2,Precio de venta,1264.528302,1545.534591,-151107.42,442303.04,145597.81
+costo_obra_m2,Costo de obra,432.000000,528.000000,348154.55,-56958.93,145597.81
 descuento_preventa,Descuento de preventa,0.050000,0.150000,283663.02,7532.60,145597.81
 absorcion,Absorción,1.400000,2.600000,-52097.00,198883.54,145597.81
 meses_obra,Plazo de obra,20.000000,28.000000,210390.71,68511.96,145597.81

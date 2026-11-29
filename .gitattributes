@@ -1,0 +1,5 @@
+# Fin de línea LF en el repo y en la copia de trabajo, en cualquier sistema: las salidas versionadas
+# (CSV, JSON, README) se comparan byte a byte en la CI.
+* text=auto eol=lf
+*.png binary
+*.xlsx binary

@@ -10,6 +10,15 @@ from inmobiliario.flujos import TOLERANCIA_VAN, flujos
 from inmobiliario.sensibilidad import aplicar, con_valor, van_con
 
 
+def test_precio_y_costo_se_mueven_lo_mismo_en_el_tornado(resultado: Resultado) -> None:
+    """Para que «lo que más mueve el VAN» no salga de darle a una variable un rango más ancho."""
+    variables = {b.variable.clave: b.variable for b in resultado.tornado}
+    precio, costo = variables["precio_m2"], variables["costo_obra_m2"]
+    assert precio.relativo
+    assert costo.relativo
+    assert precio.rango == costo.rango
+
+
 def test_los_escenarios_aplican_sus_cambios(parametros: Parametros, resultado: Resultado) -> None:
     for e in resultado.escenarios:
         q = aplicar(parametros, e.escenario)

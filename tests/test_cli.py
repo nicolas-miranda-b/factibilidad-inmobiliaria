@@ -76,7 +76,8 @@ def test_report_dos_veces_da_figuras_identicas(tmp_path: Path) -> None:
     # El reporte solo cambia en la carpeta de las figuras.
     a = (tmp_path / "a" / "reporte.md").read_text(encoding="utf-8")
     b = (tmp_path / "b" / "reporte.md").read_text(encoding="utf-8")
-    assert a.replace(str(tmp_path / "a"), "") == b.replace(str(tmp_path / "b"), "")
+    # El reporte escribe la ruta con barras «/» (as_posix) también en Windows.
+    assert a.replace((tmp_path / "a").as_posix(), "") == b.replace((tmp_path / "b").as_posix(), "")
 
 
 def test_actualizar_readme_sin_marcas_no_toca(tmp_path: Path, resultado: Resultado) -> None:

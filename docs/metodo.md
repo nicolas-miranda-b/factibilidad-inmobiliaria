@@ -229,9 +229,12 @@ se recorren de a un mes: el quiebre es el primer mes entero con VAN negativo. Se
 relativo $|x^* - x_0| / x_0$, de la más cercana a la más lejana. El quiebre de la tasa exigida es,
 por definición, la TIR del capital (una prueba lo comprueba).
 
-**Tornado.** El VAN con cada variable en su valor bajo y alto: precio ±10 %, costo de obra ±15 %,
+**Tornado.** El VAN con cada variable en su valor bajo y alto: precio y costo de obra ±10 %,
 absorción ±30 %, plazo de obra ±4 meses, inicio de la preventa ±3 meses, descuento de preventa
-±5 pp, tasa del crédito ±3 pp y tasa exigida ±3 pp.
+±5 pp, tasa del crédito ±3 pp y tasa exigida ±3 pp. El precio y el costo se mueven el mismo rango
+para que sus barras se puedan comparar (el escenario de costo, en cambio, usa +15 %: la obra suele
+pasarse más de lo que baja el precio). El ancho de cada barra depende del rango que se le da a la
+variable; los quiebres no dependen de ningún rango, y por eso la recomendación se apoya en ellos.
 
 ## 5. Línea base: la incidencia del terreno (`linea_base.py`)
 
@@ -250,9 +253,20 @@ encadenadas; cada una cambia una sola cosa respecto de la anterior:
 
 Las diferencias entre pasos suman la diferencia total. El orden importa (cada efecto se mide con los
 anteriores ya puestos); se eligió el del tiempo de un proyecto: primero el costo del dinero, después
-el ritmo de venta, al final la financiación. Además se informan el **mes medio de cobro**
-$\bar t = \sum_t t R_t / \sum_t R_t$ y su factor de descuento $(1 + r_m)^{-\bar t}$, y la curva del
-precio máximo según la tasa exigida, con y sin crédito y con la absorción lenta.
+el ritmo de venta, al final la financiación. Además se informan:
+
+- el **mes medio de cobro** de la variante «El tiempo» (todo firmado en el mes $N$),
+  $\bar t = \sum_t t R_t / \sum_t R_t$, y su factor de descuento $(1 + r_m)^{-\bar t}$: es lo que
+  explica ese paso;
+- **la mezcla de precios** del paso de la absorción. Al ritmo del caso base, lo que se firma después
+  de la entrega paga la lista, sin el descuento de preventa, y las ventas suben. Ese efecto va a
+  favor y achica el paso; para separarlo se informa también el paso con descuento de preventa 0 en
+  las dos variantes, donde las ventas son las mismas y solo cuenta el ritmo;
+- **la tasa sin ventaja del crédito**: la tasa exigida al capital con crédito con la que el precio
+  máximo baja al de sin crédito (bisección entre la tasa del caso y 200 %). El paso de la deuda
+  supone la misma vara para el capital con y sin deuda; con deuda el capital corre más riesgo, y
+  esa tasa dice cuánto más habría que exigirle para que el crédito no sume nada;
+- la curva del precio máximo según la tasa exigida, con y sin crédito y con la absorción lenta.
 
 ## 6. Contraste independiente: la planilla de Excel (`planilla.py`)
 
@@ -278,10 +292,11 @@ Además comprueba que cada fórmula apunte a la columna que dice su encabezado.
 
 ## 7. Figuras
 
-Paleta categórica de orden fijo, validada para daltonismo con el validador del sistema de diseño
-(el peor par de vecinos, simulando protanopia o deuteranopia, queda a ΔE 11,8; ver
-`reporte.py`): azul `#257de0`, naranja `#f47230`, aguamarina `#00b894`, amarillo `#f2a600` y rosa
-`#ee7fac`. Como cuatro de ellos no llegan a 3:1 de contraste sobre blanco, cada figura lleva
+Paleta categórica de orden fijo, separable con daltonismo: simulando protanopia y deuteranopia
+con las matrices de Machado, Oliveira y Fernandes (2009), el peor par de vecinos queda a ΔE 11,8
+(distancia en OKLab × 100; por debajo de 8 se confunden). Lo calcula `tests/test_paleta.py`.
+Azul `#257de0`, naranja `#f47230`, aguamarina `#00b894`, amarillo `#f2a600` y rosa `#ee7fac`.
+Como cuatro de ellos no llegan a 3:1 de contraste sobre blanco, cada figura lleva
 etiquetas directas y leyenda, y el README tiene las mismas cifras en tablas. Subir y bajar (puente
 y tornado) van en azul y naranja; los totales y el resultado del modelo, en azul oscuro `#0e3d7e`.
 Cada eje dice su unidad.
@@ -290,4 +305,9 @@ Cada eje dice su unidad.
 
 No hay azar: el modelo es determinista. Las figuras, los CSV, el JSON y el README salen iguales en
 dos corridas seguidas. La planilla también: openpyxl guarda la hora en el zip y en
-`docProps/core.xml`, y `planilla.py` la reemplaza por una fecha fija.
+`docProps/core.xml`, y `planilla.py` la reemplaza por una fecha fija. También fija el sistema de
+origen de cada entrada del zip (Unix), que si no cambia un byte entre Windows y Linux.
+
+Entre sistemas: los CSV, el JSON, la planilla y el README salen iguales en Windows y en Linux
+(`.gitattributes` fija el fin de línea LF). Las figuras PNG pueden cambiar algunos bytes; las
+versionadas son las de Linux, como en la CI.

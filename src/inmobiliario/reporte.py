@@ -35,10 +35,10 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator
 from inmobiliario.analisis import Resultado
 from inmobiliario.config import DESCRIPCIONES, EFICIENCIA, TIPOLOGIAS, Variable
 from inmobiliario.flujos import FlujosMensuales, Indicadores, flujos, precio_maximo_terreno
-from inmobiliario.formato import decimal, meses, miles, millones, pct, pp, usd, usd_miles
+from inmobiliario.formato import decimal, meses, miles, millones, pct, pp, usd, usd_miles, usd_redondo
 from inmobiliario.planilla import libro
 from inmobiliario.salidas import AVISO
-from inmobiliario.sensibilidad import BarraTornado, Quiebre
+from inmobiliario.sensibilidad import BarraTornado, Quiebre, ResultadoEscenario
 from inmobiliario.validacion import (
     CASO_A,
     CASO_B,
@@ -52,7 +52,8 @@ from inmobiliario.validacion import (
     VAN_B,
 )
 
-# Paleta categórica validada para daltonismo (orden fijo; ver docs/metodo.md, «Figuras»).
+# Paleta categórica de orden fijo, separable con daltonismo (lo comprueba tests/test_paleta.py; ver
+# docs/metodo.md, «Figuras»).
 SERIE = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")
 TINTA, TINTA_2, GRILLA, EJE, SUPERFICIE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
 OSCURO = "#0e3d7e"  # totales y el resultado del modelo
@@ -597,9 +598,9 @@ def figura_tornado(res: Resultado, ruta: Path) -> None:
     primera = res.tornado[0]
     _encabezado(
         figura,
-        f"Lo que más mueve el VAN es {CON_ARTICULO[primera.variable.clave]}",
-        f"Al precio que pide el vendedor ({usd_miles(res.caso.parametros.precio_terreno)}), una variable a la vez; "
-        "a la izquierda de cada barra, sus valores bajo y alto.",
+        f"Con estos rangos, lo que más mueve el VAN es {CON_ARTICULO[primera.variable.clave]}",
+        f"Al precio que pide el vendedor ({usd_miles(res.caso.parametros.precio_terreno)}), una variable a la vez. "
+        "El ancho de cada barra depende del rango que se le da a la variable (a la izquierda).",
     )
     _aviso(figura)
     figura.savefig(ruta)
@@ -730,6 +731,33 @@ def _cobertura(i: Indicadores) -> str:
     return f"{decimal(i.cobertura_minima, 2)} (mes {i.mes_cobertura_minima})"
 
 
+def _deuda(i: Indicadores) -> str:
+    if i.tope_credito == 0:
+        return "sin deuda"
+    if abs(i.deuda_maxima - i.tope_credito) < 0.5:
+        return f"{usd(i.deuda_maxima)} (llega al tope)"
+    return f"{usd(i.deuda_maxima)} (tope {usd(i.tope_credito)})"
+
+
+def _escenarios_simples(res: Resultado) -> list[ResultadoEscenario]:
+    return [e for e in res.escenarios if e.escenario.clave != "pesimista"]
+
+
+def _ventaja_del_credito(res: Resultado) -> str:
+    """La tasa con la que el crédito deja de sumar: la misma vara con y sin deuda es un supuesto."""
+    p, i, tasa = res.caso.parametros, res.base.indicadores, res.linea_base.tasa_sin_ventaja_del_credito
+    if tasa is None:
+        return ""
+    texto = (
+        f" Esa diferencia supone que al capital se le exige el mismo {_pct_limpio(p.tasa_exigida)} con deuda que sin "
+        f"ella. Con deuda corre más riesgo: si se le exigiera {pct(tasa)}, el crédito ya no sumaría nada"
+    )
+    if i.tir_capital is None:
+        return texto + "."
+    veredicto = "seguiría conviniendo" if i.tir_capital > tasa else "ya no convendría"
+    return texto + f", y al precio pedido {veredicto} (la TIR del capital es {pct(i.tir_capital)})."
+
+
 def tabla_indicadores(res: Resultado) -> str:
     """Los indicadores al precio pedido y al precio máximo, lado a lado."""
     p = res.caso.parametros
@@ -747,7 +775,7 @@ def tabla_indicadores(res: Resultado) -> str:
             lambda i: f"{usd(i.exposicion_capital)} (mes {i.mes_exposicion_capital})",
         ),
         ("Exposición máxima sin crédito", lambda i: f"{usd(i.exposicion_proyecto)} (mes {i.mes_exposicion_proyecto})"),
-        ("Deuda máxima (tope)", lambda i: f"{usd(i.deuda_maxima)} ({usd(i.tope_credito)})"),
+        ("Deuda máxima", _deuda),
         ("Cobertura mínima con ventas firmadas", _cobertura),
     ]
     lineas = [
@@ -762,8 +790,9 @@ def bloque_recomendacion(res: Resultado) -> str:
     p, i, lb = res.caso.parametros, res.base.indicadores, res.linea_base
     pm = res.precio_maximo.precio
     cercanos = _mercado(res)[:2]
-    rechazos = [e for e in res.escenarios if e.escenario.clave != "pesimista" and not e.conviene]
-    simples = [e for e in res.escenarios if e.escenario.clave != "pesimista"]
+    simples = _escenarios_simples(res)
+    rechazos = [e for e in simples if not e.conviene]
+    maximos = sorted(simples, key=lambda e: e.precio_maximo.precio)
     sostiene = [e for e in simples if e.conviene]
     pesimista = res.escenario("pesimista")
     veredicto = "conviene" if res.conviene else "no conviene"
@@ -772,9 +801,18 @@ def bloque_recomendacion(res: Resultado) -> str:
         "**Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el "
         "mercado: no son datos de ningún cliente ni de ninguna empresa.",
         "",
-        f"**Pagar como máximo {usd(pm)} por el lote** ({usd(pm / p.superficie_lote_m2)} por m² de lote; "
-        f"{pct(pm / i.ingresos)} de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida "
-        f"de {_pct_limpio(p.tasa_exigida)} anual: el VAN del capital da 0.",
+        f"**Pagar como máximo unos {usd_redondo(pm)} por el lote** ({usd(pm)} con estos supuestos; "
+        f"{usd(pm / p.superficie_lote_m2)} por m² de lote; {pct(pm / i.ingresos)} de las ventas). Con ese precio el "
+        f"capital propio rinde exactamente la tasa exigida de {_pct_limpio(p.tasa_exigida)} anual: el VAN del capital "
+        "da 0."
+        + (
+            f" Es una cifra tan firme como sus supuestos: con uno solo de los {len(simples)} escenarios adversos, el "
+            f"máximo queda entre {usd_redondo(maximos[0].precio_maximo.precio)} "
+            f"({maximos[0].escenario.nombre.lower()}) y {usd_redondo(maximos[-1].precio_maximo.precio)} "
+            f"({maximos[-1].escenario.nombre.lower()})."
+            if maximos
+            else ""
+        ),
         "",
         f"**Al precio que pide el vendedor, {usd(p.precio_terreno)}, {veredicto}.** El VAN del capital a "
         f"{_pct_limpio(p.tasa_exigida)} es {usd(i.van)}; la TIR del capital propio, {pct(i.tir_capital)}, y la del "
@@ -785,7 +823,8 @@ def bloque_recomendacion(res: Resultado) -> str:
             ", apenas por encima del pedido."
             if 0 <= res.precio_maximo_sin_credito.precio - p.precio_terreno < 0.1 * p.precio_terreno
             else "."
-        ),
+        )
+        + _ventaja_del_credito(res),
         "",
         "**Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si "
         + " o si ".join(_frase_quiebre(q) for q in cercanos)
@@ -834,12 +873,16 @@ def bloque_ingles(res: Resultado) -> str:
     def usd_en(x: float) -> str:
         return f"{'−' if x < 0 else ''}USD {abs(x):,.0f}"
 
+    def usd_en_redondo(x: float) -> str:
+        return usd_en(round(x / 10_000) * 10_000)
+
     rechazos = sum(not e.conviene for e in res.escenarios if e.escenario.clave != "pesimista")
     simples = sum(e.escenario.clave != "pesimista" for e in res.escenarios)
     return (
         f"**Answer** (every figure is an assumption; USD, monthly cash flows): pay at most "
-        f"**{usd_en(res.precio_maximo.precio)}** for the lot "
-        f"({usd_en(res.precio_maximo.precio / p.superficie_lote_m2)} "
+        f"**about {usd_en_redondo(res.precio_maximo.precio)}** for the lot "
+        f"({usd_en(res.precio_maximo.precio)} under these assumptions; "
+        f"{usd_en(res.precio_maximo.precio / p.superficie_lote_m2)} "
         f"per m² of land, {res.precio_maximo.precio / i.ingresos * 100:.1f} % of sales), the price at which the "
         f"developer's equity earns exactly its {p.tasa_exigida * 100:.0f} % hurdle. At the seller's asking price "
         f"({usd_en(p.precio_terreno)}) the equity NPV is {usd_en(i.van)}, "
@@ -922,8 +965,13 @@ def bloque_linea_base(res: Resultado) -> str:
         f"({pct(abs(lb.diferencia) / lb.precio_modelo)} del precio del modelo). Pagando lo de la regla, el VAN del "
         f"capital es {usd(lb.van_regla)} y la TIR del capital, {pct(lb.tir_capital_regla)}, "
         f"{'menos' if (lb.tir_capital_regla or 0) < p.tasa_exigida else 'más'} que el {_pct_limpio(p.tasa_exigida)} "
-        f"exigido; la utilidad sobre costo ({pct(lb.utilidad_sobre_costo_regla)}) parece suficiente, pero no dice "
-        "cuándo llega.",
+        "exigido; "
+        + (
+            f"la utilidad sobre costo sigue siendo positiva ({pct(lb.utilidad_sobre_costo_regla)}), pero no dice "
+            "cuándo llega."
+            if lb.utilidad_sobre_costo_regla > 0
+            else f"y la utilidad sobre costo es {pct(lb.utilidad_sobre_costo_regla)}."
+        ),
         "",
         "| Paso | Qué cambia | Precio máximo del terreno | Cambio |",
         "|---|---|---:|---:|",
@@ -933,13 +981,14 @@ def bloque_linea_base(res: Resultado) -> str:
         lineas.append(_fila(x.nombre, explicacion[x.clave], usd(x.precio), cambio))
     lineas += [
         "",
-        f"- **El tiempo** ({usd(pasos['tiempo'].cambio)}). El terreno se paga en el mes 0 y el cobro medio de las "
-        f"ventas cae en el mes {decimal(lb.mes_cobro_medio, 1)}: a {_pct_limpio(p.tasa_exigida)} anual, un dólar "
-        f"cobrado ese mes vale {decimal(lb.descuento_cobro_medio, 2)} hoy. La regla cuenta las ventas como si se "
-        "cobraran el día de la compra.",
+        f"- **El tiempo** ({usd(pasos['tiempo'].cambio)}). El terreno se paga en el mes 0 y, con las {p.unidades} "
+        f"unidades firmadas el mes {p.mes_inicio_preventa}, el cobro medio de las ventas cae en el mes "
+        f"{decimal(lb.mes_cobro_medio, 1)}: a {_pct_limpio(p.tasa_exigida)} anual, un dólar cobrado ese mes vale "
+        f"{decimal(lb.descuento_cobro_medio, 2)} hoy. La regla cuenta las ventas como si se cobraran el día de la "
+        "compra.",
         f"- **La absorción** ({usd(pasos['absorcion'].cambio)}). A {decimal(p.absorcion, 1)} unidades por mes la "
         f"última venta llega en el mes {res.base.indicadores.mes_ultima_venta}: los cobros se corren, el marketing "
-        "y los gastos generales duran más y el capital queda puesto más tiempo.",
+        "y los gastos generales duran más y el capital queda puesto más tiempo." + _mezcla_de_precios(res),
         f"- **La deuda** ({'+' if pasos['deuda'].cambio >= 0 else ''}{usd(pasos['deuda'].cambio)}). El crédito "
         f"cuesta {_pct_limpio(p.tasa_credito)} y reemplaza capital que exige {_pct_limpio(p.tasa_exigida)}; además, "
         "los intereses se descuentan del IUE. Sin crédito el precio máximo sería "
@@ -949,6 +998,33 @@ def bloque_linea_base(res: Resultado) -> str:
         "en el precio del modelo.",
     ]
     return "\n".join(lineas)
+
+
+def _mezcla_de_precios(res: Resultado) -> str:
+    """El otro efecto del paso de la absorción: lo firmado después de la entrega va sin descuento."""
+    p, i, lb = res.caso.parametros, res.base.indicadores, res.linea_base
+    despues = p.unidades - i.unidades_preventa
+    if abs(lb.ventas - lb.ventas_venta_inmediata) < 0.5 or despues <= 0:
+        return ""
+    verbo = "restaría" if lb.absorcion_sin_descuento < 0 else "sumaría"
+    return (
+        f" El paso trae además otro efecto: a este ritmo, {decimal(despues, 0)} unidades se firman después de la "
+        f"entrega, a precio de lista sin el descuento de preventa, y las ventas pasan de "
+        f"{usd(lb.ventas_venta_inmediata)} a {usd(lb.ventas)}. Sin descuento de preventa en las dos variantes, el "
+        f"ritmo solo {verbo} {usd(abs(lb.absorcion_sin_descuento))}."
+    )
+
+
+def _rangos_comparables(res: Resultado) -> str:
+    """Si el precio de venta y el costo de obra se mueven lo mismo en el tornado, decirlo."""
+    variables = {b.variable.clave: b.variable for b in res.tornado}
+    precio, costo = variables.get("precio_m2"), variables.get("costo_obra_m2")
+    if precio is None or costo is None or not (precio.relativo and costo.relativo) or precio.rango != costo.rango:
+        return ""
+    return (
+        f" El precio de venta y el costo de obra se mueven el mismo {_rango_tornado(precio)} para que sus barras se "
+        "puedan comparar."
+    )
 
 
 def _formulas_planilla(res: Resultado) -> tuple[int, int, int]:
@@ -1077,11 +1153,14 @@ def bloque_sensibilidad(res: Resultado) -> str:
     lineas += [
         "",
         f"El quiebre de la tasa exigida, {pct(tasa.valor)}, es la TIR del capital: es la misma cuenta vista desde el "
-        f"otro lado. En el tornado, lo que más mueve el VAN es {CON_ARTICULO[primera.variable.clave]} "
-        f"({_rango_tornado(primera.variable)}: de {usd(min(primera.van_bajo, primera.van_alto))} a "
-        f"{usd(max(primera.van_bajo, primera.van_alto))}) y, después, {CON_ARTICULO[segunda.variable.clave]} "
-        f"({_rango_tornado(segunda.variable)}: de {usd(min(segunda.van_bajo, segunda.van_alto))} a "
-        f"{usd(max(segunda.van_bajo, segunda.van_alto))}).",
+        f"otro lado. En el tornado, con los rangos elegidos, lo que más mueve el VAN es "
+        f"{CON_ARTICULO[primera.variable.clave]} ({_rango_tornado(primera.variable)}: de "
+        f"{usd(min(primera.van_bajo, primera.van_alto))} a {usd(max(primera.van_bajo, primera.van_alto))}) y, "
+        f"después, {CON_ARTICULO[segunda.variable.clave]} ({_rango_tornado(segunda.variable)}: de "
+        f"{usd(min(segunda.van_bajo, segunda.van_alto))} a {usd(max(segunda.van_bajo, segunda.van_alto))})."
+        + _rangos_comparables(res)
+        + " El ancho de cada barra depende del rango que se le da a la variable; los quiebres, no: por eso la "
+        "recomendación se apoya en ellos.",
     ]
     return "\n".join(lineas)
 

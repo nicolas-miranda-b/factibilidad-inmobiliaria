@@ -385,7 +385,10 @@ def libro(p: Parametros) -> Workbook:
 
 
 def _determinista(contenido: bytes) -> bytes:
-    """Reescribe el zip con fechas fijas (openpyxl pone la hora de guardado en el zip y en core.xml)."""
+    """Reescribe el zip con fechas fijas (openpyxl pone la hora de guardado en el zip y en core.xml).
+
+    También fija el sistema de origen de cada entrada, para que el archivo salga igual en Windows y en Linux.
+    """
     fecha = FECHA_FIJA.strftime("%Y-%m-%dT%H:%M:%SZ")
     salida = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(contenido)) as origen, zipfile.ZipFile(salida, "w") as destino:
@@ -397,6 +400,7 @@ def _determinista(contenido: bytes) -> bytes:
                 datos = texto.encode("utf-8")
             nueva = zipfile.ZipInfo(info.filename, date_time=FECHA_FIJA.timetuple()[:6])
             nueva.compress_type = zipfile.ZIP_DEFLATED
+            nueva.create_system = 3  # Unix, en cualquier sistema: si no, Windows escribe otro byte
             nueva.external_attr = 0o644 << 16
             destino.writestr(nueva, datos)
     return salida.getvalue()
