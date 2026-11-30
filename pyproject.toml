@@ -36,8 +36,8 @@ dev = [
 inmobiliario = "inmobiliario.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/nicolas-miranda-b/proyecto-2"
-Repository = "https://github.com/nicolas-miranda-b/proyecto-2"
+Homepage = "https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria"
+Repository = "https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria"
 "Demo interactiva" = "https://nicolas-miranda-b.github.io/proyectos/inmobiliario/"
 
 [tool.hatch.build.targets.wheel]
