@@ -1,6 +1,6 @@
 # Cuánto pagar por un terreno: un edificio de departamentos en Santa Cruz
 
-[![CI](https://github.com/nicolas-miranda-b/proyecto-2/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/proyecto-2/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/inmobiliario/>
+[![CI](https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/inmobiliario/>
 
 Un caso de decisión, no solo una planilla: un desarrollador evalúa comprar un lote en Santa Cruz de
 la Sierra (Bolivia) para un edificio de unos 60 departamentos. El modelo arma el flujo de caja mes a
@@ -345,8 +345,8 @@ quiebres para saber qué dato verificar antes de firmar y la planilla para que o
 Python 3.12.
 
 ```bash
-git clone https://github.com/nicolas-miranda-b/proyecto-2
-cd proyecto-2
+git clone https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria
+cd factibilidad-inmobiliaria
 python3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 make reproducir   # build + report + export-web, unos 10 segundos
