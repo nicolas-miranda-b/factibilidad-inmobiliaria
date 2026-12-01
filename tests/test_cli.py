@@ -105,3 +105,10 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         main(["--version"])
     assert "inmobiliario" in capsys.readouterr().out
+
+
+def test_riesgo_corrida_grande_no_escribe(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["riesgo", "--replicas", "2", "--por-replica", "50"]) == 0
+    salida = capsys.readouterr().out
+    assert "100 simulaciones" in salida
+    assert "80 % de confianza" in salida

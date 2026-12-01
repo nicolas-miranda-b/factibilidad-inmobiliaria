@@ -8,6 +8,7 @@
 * ``docs/img/precio_tasa.png``: precio máximo del terreno según la tasa exigida;
 * ``docs/img/escenarios.png``: precio máximo en cada escenario adverso contra el precio pedido;
 * ``docs/img/tornado.png``: VAN del capital con cada variable en su valor bajo y alto;
+* las siete figuras del riesgo y de la decisión (:mod:`inmobiliario.reporte_riesgo`);
 * ``outputs/reporte.md``: las cifras, en tablas;
 * los bloques de cifras del ``README.md`` (entre las marcas ``<!-- cifras... -->``).
 
@@ -59,8 +60,19 @@ TINTA, TINTA_2, GRILLA, EJE, SUPERFICIE = "#191919", "#666666", "#e7e7e7", "#c2c
 OSCURO = "#0e3d7e"  # totales y el resultado del modelo
 SUMA, RESTA = SERIE[0], SERIE[1]  # sube y baja (puente y tornado): azul y naranja
 MARCA_INICIO, MARCA_FIN = "<!-- cifras:inicio -->", "<!-- cifras:fin -->"
-FIGURAS = ("flujos.png", "deuda.png", "linea_base.png", "precio_tasa.png", "escenarios.png", "tornado.png")
-BLOQUES = ("", "ingles", "datos", "linea-base", "validacion", "sensibilidad")
+FIGURAS_BASE = ("flujos.png", "deuda.png", "linea_base.png", "precio_tasa.png", "escenarios.png", "tornado.png")
+# Las del riesgo y la decisión, en el orden de inmobiliario.reporte_riesgo.FIGURAS_RIESGO.
+FIGURAS = (
+    *FIGURAS_BASE,
+    "riesgo_van.png",
+    "confianza.png",
+    "abanico_caja.png",
+    "sobol.png",
+    "mapa_decision.png",
+    "estructura_capital.png",
+    "cascada.png",
+)
+BLOQUES = ("titular", "", "ingles", "datos", "linea-base", "validacion", "sensibilidad", "riesgo", "decision")
 
 plt.rcParams.update(
     {
@@ -608,15 +620,18 @@ def figura_tornado(res: Resultado, ruta: Path) -> None:
 
 
 def escribir_figuras(res: Resultado, directorio: Path) -> list[Path]:
+    from inmobiliario.reporte_riesgo import FIGURAS_RIESGO, escribir_figuras_riesgo
+
+    assert (*FIGURAS_BASE, *FIGURAS_RIESGO) == FIGURAS
     directorio.mkdir(parents=True, exist_ok=True)
-    rutas = [directorio / nombre for nombre in FIGURAS]
+    rutas = [directorio / nombre for nombre in FIGURAS_BASE]
     figura_flujos(res, rutas[0])
     figura_deuda(res, rutas[1])
     figura_linea_base(res, rutas[2])
     figura_precio_tasa(res, rutas[3])
     figura_escenarios(res, rutas[4])
     figura_tornado(res, rutas[5])
-    return rutas
+    return rutas + escribir_figuras_riesgo(res, directorio)
 
 
 # --------------------------------------------------------------------------- #
@@ -787,6 +802,8 @@ def tabla_indicadores(res: Resultado) -> str:
 
 
 def bloque_recomendacion(res: Resultado) -> str:
+    from inmobiliario.reporte_riesgo import frase_riesgo
+
     p, i, lb = res.caso.parametros, res.base.indicadores, res.linea_base
     pm = res.precio_maximo.precio
     cercanos = _mercado(res)[:2]
@@ -843,6 +860,8 @@ def bloque_recomendacion(res: Resultado) -> str:
         f"{usd(lb.precio_regla)}: {usd(abs(lb.diferencia))} {'más' if lb.diferencia > 0 else 'menos'} que el modelo "
         "(ver [Línea base](#línea-base-la-incidencia-del-terreno)).",
         "",
+        frase_riesgo(res),
+        "",
         tabla_indicadores(res),
     ]
     return "\n".join(lineas)
@@ -878,6 +897,8 @@ def bloque_ingles(res: Resultado) -> str:
 
     rechazos = sum(not e.conviene for e in res.escenarios if e.escenario.clave != "pesimista")
     simples = sum(e.escenario.clave != "pesimista" for e in res.escenarios)
+    r = res.riesgo
+    confianza_80 = next(x for c, x in r.confianza if abs(c - 0.8) < 1e-9)
     return (
         f"**Answer** (every figure is an assumption; USD, monthly cash flows): pay at most "
         f"**about {usd_en_redondo(res.precio_maximo.precio)}** for the lot "
@@ -893,6 +914,10 @@ def bloque_ingles(res: Resultado) -> str:
         f"(land = {lb.incidencia * 100:.0f} % of sales) would pay {usd_en(lb.precio_regla)}, "
         f"{usd_en(abs(lb.diferencia))} {'more' if lb.diferencia > 0 else 'less'} than the model: it ignores the time "
         "between paying for the land and collecting the sales, the absorption pace and the construction loan. "
+        f"A Monte Carlo of {r.n:,} correlated draws (price, cost, absorption, schedule, loan rate) gives a "
+        f"{(1 - r.prob_van_negativo) * 100:.0f} % chance of meeting the hurdle at the asking price and caps the lot at "
+        f"{usd_en_redondo(confianza_80)} for 80 % confidence; Sobol indices confirm that price, cost and absorption "
+        "explain almost all the variance, with little interaction. "
         "An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell."
     )
 
@@ -1167,6 +1192,8 @@ def bloque_sensibilidad(res: Resultado) -> str:
 
 def bloques(res: Resultado) -> dict[str, str]:
     """Contenido de cada bloque del README, por nombre (el principal es ""), en el orden de ``BLOQUES``."""
+    from inmobiliario.reporte_riesgo import bloque_decision, bloque_riesgo, bloque_titular
+
     contenido = {
         "": bloque_recomendacion(res),
         "ingles": bloque_ingles(res),
@@ -1174,6 +1201,9 @@ def bloques(res: Resultado) -> dict[str, str]:
         "linea-base": bloque_linea_base(res),
         "validacion": bloque_validacion(res),
         "sensibilidad": bloque_sensibilidad(res),
+        "riesgo": bloque_riesgo(res),
+        "titular": bloque_titular(res),
+        "decision": bloque_decision(res),
     }
     return {nombre: contenido[nombre] for nombre in BLOQUES}
 
@@ -1195,6 +1225,9 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "escenarios.png": "Precio máximo del terreno en cada escenario adverso",
         "tornado.png": "Tornado del VAN del capital al precio pedido",
     }
+    from inmobiliario.reporte_riesgo import TITULOS_RIESGO
+
+    titulos |= TITULOS_RIESGO
     lineas = [
         "# Reporte: cuánto pagar por un terreno",
         "",
@@ -1221,6 +1254,14 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "## Sensibilidad",
         "",
         contenido["sensibilidad"],
+        "",
+        "## Riesgo: cuánto creerle al precio máximo",
+        "",
+        contenido["riesgo"],
+        "",
+        "## Mapa de decisión, crédito y cascada",
+        "",
+        contenido["decision"],
         "",
         "## Figuras",
         "",

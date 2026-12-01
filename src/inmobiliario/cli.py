@@ -1,22 +1,27 @@
-"""Línea de comandos: ``python -m inmobiliario {build,report,export-web}``.
+"""Línea de comandos: ``python -m inmobiliario {build,report,export-web,riesgo}``.
 
-Cada subcomando corre el cálculo completo (un par de segundos, determinista) y escribe sus
-archivos, así ninguno depende de salidas viejas de otro.
+Cada subcomando corre el cálculo completo (unos 10 segundos, determinista: el Monte Carlo tiene
+semilla fija) y escribe sus archivos, así ninguno depende de salidas viejas de otro. ``riesgo``
+repite solo el Monte Carlo con más réplicas, para ver si las cifras del README ya convergieron;
+no escribe nada.
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from inmobiliario import __version__, config
 from inmobiliario.analisis import Resultado, analizar
 from inmobiliario.formato import pct, usd
 from inmobiliario.reporte import actualizar_readme, escribir_figuras, reporte_md
+from inmobiliario.riesgo import simular
 from inmobiliario.salidas import escribir_salidas
 from inmobiliario.web import exportar, problemas
 
@@ -40,6 +45,11 @@ def _argumentos() -> argparse.ArgumentParser:
 
     web = sub.add_parser("export-web", help="outputs/web/inmobiliario.json para la página")
     web.add_argument("--destino", type=Path, default=config.DIR_WEB, help="carpeta de salida (%(default)s)")
+
+    riesgo = sub.add_parser("riesgo", help="el Monte Carlo con más réplicas (corrida grande; no escribe archivos)")
+    riesgo.add_argument("--replicas", type=int, default=50, help="réplicas de hipercubo latino (%(default)s)")
+    riesgo.add_argument("--por-replica", type=int, default=1_000, help="simulaciones por réplica (%(default)s)")
+    riesgo.add_argument("--semilla", type=int, default=None, help="otra semilla (por omisión, la del README)")
     return parser
 
 
@@ -96,7 +106,31 @@ def export_web(args: argparse.Namespace) -> int:
     return 0
 
 
+def riesgo(args: argparse.Namespace) -> int:
+    """La simulación grande: las cifras principales del Monte Carlo con su error, para compararlas con el README."""
+    caso = config.Caso()
+    base = caso.analisis.riesgo
+    s = replace(
+        base,
+        replicas=args.replicas,
+        por_replica=args.por_replica,
+        semilla=base.semilla if args.semilla is None else args.semilla,
+    )
+    inicio = time.perf_counter()
+    r = simular(caso.parametros, s, caso.analisis.escenarios)
+    print(f"Monte Carlo: {r.n} simulaciones en {s.replicas} réplicas ({time.perf_counter() - inicio:.0f} s).")
+    print(f"  P(VAN < 0): {pct(r.prob_van_negativo, 2)} ± {pct(r.error_prob_van_negativo, 2)} (error estándar)")
+    print(f"  P(perder plata): {pct(r.prob_perdida, 2)} ± {pct(r.error_prob_perdida, 2)}")
+    print(f"  VAN medio: {usd(r.van.media)} ± {usd(r.error_van_medio)}; 5 % peor: {usd(r.valor_en_riesgo)}")
+    for c, precio in r.confianza:
+        print(f"  Precio del terreno con {pct(c, 0)} de confianza: {usd(precio)}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _argumentos().parse_args(argv)
-    comandos = {"build": build, "report": report, "export-web": export_web}
+    # En una consola de Windows (cp1252) el «−» de las cifras no se puede escribir: se reemplaza.
+    if isinstance(sys.stdout, io.TextIOWrapper) and sys.stdout.encoding.lower().replace("-", "") != "utf8":
+        sys.stdout.reconfigure(errors="replace")
+    comandos = {"build": build, "report": report, "export-web": export_web, "riesgo": riesgo}
     return comandos[args.comando](args)
