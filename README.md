@@ -476,6 +476,52 @@ casos_prueba: [{                       # 6 casos para comprobar el port
   },
   tolerancias: { usd: 0.01, tir: 1e-8 }
 }]
+
+# Claves nuevas (diciembre de 2026): las de arriba no cambiaron. Montos en USD enteros; probabilidades
+# y fracciones con 4 decimales. Todo al precio pedido del terreno y a la tasa exigida.
+
+riesgo: {                              # Monte Carlo (§ Riesgo)
+  simulaciones, replicas, semilla: entero,
+  variables: [{ clave, nombre: texto, relativo, entera: booleano,
+                minimo, maximo,                      # triangular principal: cambio contra el caso base
+                minimo_asimetrica, maximo_asimetrica: número }],   # la de la variante asimétrica
+  correlaciones: [{ a, b: clave, r: número }],
+  prob_van_negativo, error_prob_van_negativo: número,  # P(VAN < 0) y su error estándar
+  van_medio, error_van_medio: número,
+  cuantiles_van: { p05, p10, p25, p50, p75, p90, p95: número },
+  confianza: [{ confianza, precio: número }],  # precio del terreno con P(VAN ≥ 0) = confianza
+  prob_perdida: número,                # P(utilidad después del IUE < 0): perder plata
+  valor_en_riesgo, cola: número,       # VAN del 5 % peor y su promedio
+  prob_cobertura_baja: número,         # P(cobertura mínima con ventas firmadas < 1)
+  exposicion: { p05 … p95 },           # capital propio máximo puesto a la vez
+  histograma: { desde, ancho: número, cuentas: [entero] },   # barras del VAN
+  percentiles_precio_maximo: [número × 101],   # P(VAN ≥ 0 | terreno a X) = fracción por encima de X
+  escenarios: [{ clave, van, percentil, probabilidad: número, exacta: booleano }],
+  variantes: { sin_correlaciones, asimetrica: { prob_van_negativo, error_prob_van_negativo, van_medio,
+                                                cuantiles_van, confianza } },
+  abanico: { meses: [entero], p05, p25, p50, p75, p95, base: [número] },   # caja acumulada del capital
+  muestra: { variables: [clave], cambios: [[número]], van, precio_maximo: [número] }   # 400 corridas
+}
+
+sensibilidad_global: [{                # índices de Sobol del VAN, del mayor total al menor
+  variable, nombre: texto, primer_orden, error_primer_orden, total, error_total: número,
+  puesto_tornado: entero               # su puesto en el tornado, para comparar
+}]
+
+mapa_decision: {                       # precio de venta × costo de obra, en cambios contra el caso base
+  precios, costos: [número], precio_pedido: número,
+  precio_maximo, van: [[número]],      # [fila de costo][columna de precio]
+  frontera: [{ costo, precio: número | null }]   # cambio de precio con VAN = 0 para cada costo
+}
+
+estructura_capital: {
+  tasas, creditos: [número],           # tasa del crédito y crédito como fracción de la obra
+  precio_maximo, van, exposicion: [[número]],    # [tasa][crédito]
+  tasa_indiferencia: número | null,    # tasa con la que el crédito del caso no cambia el precio máximo
+  riesgo: [{ credito_pct, corridas, van_medio, prob_van_negativo, valor_en_riesgo, exposicion_mediana }]
+}
+
+cascada: [{ clave, nombre: texto, valor: número }]   # suman el precio máximo del terreno
 ```
 
 Los valores de `base` y de los análisis están redondeados (USD a centavos, fracciones a 6

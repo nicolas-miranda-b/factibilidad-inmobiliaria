@@ -9,7 +9,10 @@ el VAN, las TIR y el precio máximo del terreno con un port a TypeScript de
   el precio de venta de equilibrio;
 * ``escenarios``, ``quiebres``, ``tornado`` y ``linea_base``: lo que la página no recalcula;
 * ``supuestos``: cada parámetro con su nombre, unidad y rótulo, y la mezcla de tipologías;
-* ``casos_prueba``: 6 combinaciones de parámetros con lo que tiene que dar el port.
+* ``casos_prueba``: 6 combinaciones de parámetros con lo que tiene que dar el port;
+* ``riesgo``, ``sensibilidad_global``, ``mapa_decision``, ``estructura_capital`` y ``cascada``: el
+  Monte Carlo, los índices de Sobol, la grilla precio × costo con su frontera, el precio máximo según
+  el crédito y la cascada del precio máximo (claves nuevas: las de antes no cambian).
 
 La forma exacta está en el README («Para el desarrollador de la página»).
 """
@@ -31,6 +34,7 @@ from inmobiliario.config import (
     Parametros,
 )
 from inmobiliario.flujos import flujos, precio_maximo_terreno
+from inmobiliario.riesgo import Riesgo, Variante, cuantil
 from inmobiliario.salidas import AVISO, SERIES, UNIDADES, indicadores_dict, redondeo
 from inmobiliario.sensibilidad import aplicar
 
@@ -47,6 +51,11 @@ CLAVES = (
     "linea_base",
     "supuestos",
     "casos_prueba",
+    "riesgo",
+    "sensibilidad_global",
+    "mapa_decision",
+    "estructura_capital",
+    "cascada",
 )
 # Hasta dónde tiene que coincidir el port con Python en los casos de prueba.
 TOLERANCIAS = {"usd": 0.01, "tir": 1e-8}
@@ -122,6 +131,135 @@ def esperado(p: Parametros) -> dict[str, Any]:
 def _serie(nombre: str, valores: list[float] | list[float | None]) -> list[float | None]:
     decimales = {"avance": 6, "unidades_vendidas": 4, "cobertura": 4}.get(nombre, 2)
     return [redondeo(v, decimales) for v in valores]
+
+
+# Percentiles del precio máximo del terreno entre corridas que van a la página (0, 1, …, 100).
+PERCENTILES = tuple(range(101))
+
+
+def _usd(valor: float) -> float:
+    return round(valor)
+
+
+def _variante(v: Riesgo | Variante) -> dict[str, Any]:
+    return {
+        "prob_van_negativo": round(v.prob_van_negativo, 4),
+        "error_prob_van_negativo": round(v.error_prob_van_negativo, 4),
+        "van_medio": _usd(v.van.media),
+        "cuantiles_van": {f"p{round(q * 100):02d}": _usd(x) for q, x in v.van.cuantiles.items()},
+        "confianza": [{"confianza": c, "precio": _usd(x)} for c, x in v.confianza],
+    }
+
+
+def riesgo_json(res: Resultado) -> dict[str, Any]:
+    r, s = res.riesgo, res.riesgo.supuestos
+    claves = [v.clave for v in s.inciertas]
+    muestra = r.corridas[:: max(1, r.n // s.muestra_web)][: s.muestra_web]
+    return {
+        "simulaciones": r.n,
+        "replicas": s.replicas,
+        "semilla": s.semilla,
+        "variables": [
+            {
+                "clave": v.clave,
+                "nombre": v.nombre,
+                "relativo": v.relativo,
+                "entera": v.entera,
+                "minimo": v.minimo,
+                "maximo": v.maximo,
+                "minimo_asimetrica": a.minimo,
+                "maximo_asimetrica": a.maximo,
+            }
+            for v, a in zip(s.inciertas, s.inciertas_asimetricas, strict=True)
+        ],
+        "correlaciones": [{"a": a, "b": b, "r": rho} for a, b, rho in s.correlaciones],
+        **_variante(r),
+        "error_van_medio": _usd(r.error_van_medio),
+        "prob_perdida": round(r.prob_perdida, 4),
+        "valor_en_riesgo": _usd(r.valor_en_riesgo),
+        "cola": _usd(r.cola),
+        "prob_cobertura_baja": round(r.prob_cobertura_baja, 4),
+        "exposicion": {f"p{round(q * 100):02d}": _usd(x) for q, x in r.exposicion.cuantiles.items()},
+        "histograma": {
+            "desde": r.histograma[0][0],
+            "ancho": s.ancho_histograma,
+            "cuentas": [c for _, c in r.histograma],
+        },
+        "percentiles_precio_maximo": [_usd(cuantil(r.precio_maximo.ordenados, k / 100)) for k in PERCENTILES],
+        "escenarios": [
+            {
+                "clave": e.escenario.clave,
+                "van": _usd(e.van),
+                "percentil": round(e.percentil, 4),
+                "probabilidad": round(e.probabilidad, 4),
+                "exacta": e.exacta,
+            }
+            for e in r.escenarios
+        ],
+        "variantes": {"sin_correlaciones": _variante(r.independiente), "asimetrica": _variante(r.asimetrica)},
+        "abanico": {
+            "meses": list(r.abanico.meses),
+            **{f"p{round(q * 100):02d}": [_usd(x) for x in v] for q, v in r.abanico.cuantiles.items()},
+            "base": [_usd(x) for x in r.abanico.base],
+        },
+        "muestra": {
+            "variables": claves,
+            "cambios": [list(c.cambios) for c in muestra],
+            "van": [_usd(c.van) for c in muestra],
+            "precio_maximo": [_usd(c.precio_maximo) for c in muestra],
+        },
+    }
+
+
+def sensibilidad_global_json(res: Resultado) -> list[dict[str, Any]]:
+    tornado = {b.variable.clave: k + 1 for k, b in enumerate(res.tornado)}
+    return [
+        {
+            "variable": g.variable.clave,
+            "nombre": g.variable.nombre,
+            "primer_orden": round(g.indice.primer_orden, 4),
+            "error_primer_orden": round(g.indice.error_primer_orden, 4),
+            "total": round(g.indice.total, 4),
+            "error_total": round(g.indice.error_total, 4),
+            "puesto_tornado": tornado.get(g.variable.clave),
+        }
+        for g in res.sensibilidad_global
+    ]
+
+
+def mapa_json(res: Resultado) -> dict[str, Any]:
+    m = res.mapa
+    return {
+        "precios": list(m.precios),
+        "costos": list(m.costos),
+        "precio_pedido": res.caso.parametros.precio_terreno,
+        "precio_maximo": [[_usd(x) for x in fila] for fila in m.precio_maximo],
+        "van": [[_usd(x) for x in fila] for fila in m.van],
+        "frontera": [{"costo": c, "precio": redondeo(x, 4)} for c, x in m.frontera],
+    }
+
+
+def capital_json(res: Resultado) -> dict[str, Any]:
+    c, s = res.capital, res.caso.analisis.riesgo
+    return {
+        "tasas": list(s.capital_tasas),
+        "creditos": list(s.capital_credito),
+        "precio_maximo": [[_usd(c.punto(t, k).precio_maximo) for k in s.capital_credito] for t in s.capital_tasas],
+        "van": [[_usd(c.punto(t, k).van) for k in s.capital_credito] for t in s.capital_tasas],
+        "exposicion": [[_usd(c.punto(t, k).exposicion) for k in s.capital_credito] for t in s.capital_tasas],
+        "tasa_indiferencia": redondeo(c.tasa_indiferencia, 4),
+        "riesgo": [
+            {
+                "credito_pct": x.credito_pct,
+                "corridas": x.corridas,
+                "van_medio": _usd(x.van_medio),
+                "prob_van_negativo": round(x.prob_van_negativo, 4),
+                "valor_en_riesgo": _usd(x.valor_en_riesgo),
+                "exposicion_mediana": _usd(x.exposicion_mediana),
+            }
+            for x in c.riesgo
+        ],
+    }
 
 
 def inmobiliario_json(res: Resultado) -> dict[str, Any]:
@@ -257,6 +395,11 @@ def inmobiliario_json(res: Resultado) -> dict[str, Any]:
             }
             for c in casos_prueba(p)
         ],
+        "riesgo": riesgo_json(res),
+        "sensibilidad_global": sensibilidad_global_json(res),
+        "mapa_decision": mapa_json(res),
+        "estructura_capital": capital_json(res),
+        "cascada": [{"clave": x.clave, "nombre": x.nombre, "valor": round(x.valor, 2)} for x in res.cascada],
     }
 
 

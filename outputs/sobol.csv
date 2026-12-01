@@ -1,0 +1,6 @@
+variable,nombre,primer_orden,error_primer_orden,total,error_total
+precio_m2,Precio de venta,0.504173,0.017910,0.520435,0.015009
+costo_obra_m2,Costo de obra,0.243033,0.011962,0.255383,0.004982
+absorcion,Absorción,0.174760,0.011460,0.176816,0.005234
+meses_obra,Plazo de obra,0.014698,0.005397,0.023720,0.000802
+tasa_credito,Tasa del crédito,0.005455,0.003878,0.005008,0.000125
