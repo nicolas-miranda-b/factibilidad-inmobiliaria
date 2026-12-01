@@ -265,7 +265,7 @@ def exportar(res: Resultado, destino: Path) -> Path:
     destino.mkdir(parents=True, exist_ok=True)
     ruta = destino / ARCHIVO
     datos = inmobiliario_json(res)
-    ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     return ruta
 
 

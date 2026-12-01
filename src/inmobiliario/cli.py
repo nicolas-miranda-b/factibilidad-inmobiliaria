@@ -72,7 +72,7 @@ def report(args: argparse.Namespace) -> int:
     args.salidas.mkdir(parents=True, exist_ok=True)
     ruta_md = args.salidas / "reporte.md"
     raiz = Path("..") / args.figuras if not args.figuras.is_absolute() else args.figuras
-    ruta_md.write_text(reporte_md(res, figuras, raiz.as_posix()) + "\n", encoding="utf-8")
+    ruta_md.write_text(reporte_md(res, figuras, raiz.as_posix()) + "\n", encoding="utf-8", newline="\n")
     for ruta in [*figuras, ruta_md]:
         print(f"  {ruta}")
     if actualizar_readme(args.readme, res):

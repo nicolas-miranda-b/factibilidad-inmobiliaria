@@ -55,7 +55,7 @@ def _csv(ruta: Path, encabezado: list[str], filas: list[list[Any]]) -> Path:
 
 def _json(ruta: Path, datos: object) -> Path:
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return ruta
 
 

@@ -1250,5 +1250,5 @@ def actualizar_readme(ruta: Path, res: Resultado) -> bool:
     if not encontrado:
         return False
     if nuevo != texto:
-        ruta.write_text(nuevo, encoding="utf-8")
+        ruta.write_text(nuevo, encoding="utf-8", newline="\n")
     return True
