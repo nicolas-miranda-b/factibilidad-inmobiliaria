@@ -73,7 +73,7 @@ def con_valor(p: Parametros, v: Variable, valor: float) -> Parametros:
 
 
 def van_con(p: Parametros, v: Variable, valor: float) -> float:
-    return flujos(con_valor(p, v, valor)).indicadores.van
+    return flujos(con_valor(p, v, valor), calcular_tir=False).indicadores.van
 
 
 @dataclass(frozen=True)
