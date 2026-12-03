@@ -8,6 +8,7 @@
 * ``docs/img/precio_tasa.png``: precio máximo del terreno según la tasa exigida;
 * ``docs/img/escenarios.png``: precio máximo en cada escenario adverso contra el precio pedido;
 * ``docs/img/tornado.png``: VAN del capital con cada variable en su valor bajo y alto;
+* las siete figuras del riesgo y de la decisión (:mod:`inmobiliario.reporte_riesgo`);
 * ``outputs/reporte.md``: las cifras, en tablas;
 * los bloques de cifras del ``README.md`` (entre las marcas ``<!-- cifras... -->``).
 
@@ -59,8 +60,19 @@ TINTA, TINTA_2, GRILLA, EJE, SUPERFICIE = "#191919", "#666666", "#e7e7e7", "#c2c
 OSCURO = "#0e3d7e"  # totales y el resultado del modelo
 SUMA, RESTA = SERIE[0], SERIE[1]  # sube y baja (puente y tornado): azul y naranja
 MARCA_INICIO, MARCA_FIN = "<!-- cifras:inicio -->", "<!-- cifras:fin -->"
-FIGURAS = ("flujos.png", "deuda.png", "linea_base.png", "precio_tasa.png", "escenarios.png", "tornado.png")
-BLOQUES = ("", "ingles", "datos", "linea-base", "validacion", "sensibilidad")
+FIGURAS_BASE = ("flujos.png", "deuda.png", "linea_base.png", "precio_tasa.png", "escenarios.png", "tornado.png")
+# Las del riesgo y la decisión, en el orden de inmobiliario.reporte_riesgo.FIGURAS_RIESGO.
+FIGURAS = (
+    *FIGURAS_BASE,
+    "riesgo_van.png",
+    "confianza.png",
+    "abanico_caja.png",
+    "sobol.png",
+    "mapa_decision.png",
+    "estructura_capital.png",
+    "cascada.png",
+)
+BLOQUES = ("titular", "", "ingles", "datos", "linea-base", "validacion", "sensibilidad", "riesgo", "decision")
 
 plt.rcParams.update(
     {
@@ -608,15 +620,18 @@ def figura_tornado(res: Resultado, ruta: Path) -> None:
 
 
 def escribir_figuras(res: Resultado, directorio: Path) -> list[Path]:
+    from inmobiliario.reporte_riesgo import FIGURAS_RIESGO, escribir_figuras_riesgo
+
+    assert (*FIGURAS_BASE, *FIGURAS_RIESGO) == FIGURAS
     directorio.mkdir(parents=True, exist_ok=True)
-    rutas = [directorio / nombre for nombre in FIGURAS]
+    rutas = [directorio / nombre for nombre in FIGURAS_BASE]
     figura_flujos(res, rutas[0])
     figura_deuda(res, rutas[1])
     figura_linea_base(res, rutas[2])
     figura_precio_tasa(res, rutas[3])
     figura_escenarios(res, rutas[4])
     figura_tornado(res, rutas[5])
-    return rutas
+    return rutas + escribir_figuras_riesgo(res, directorio)
 
 
 # --------------------------------------------------------------------------- #
@@ -786,45 +801,106 @@ def tabla_indicadores(res: Resultado) -> str:
     return "\n".join(lineas)
 
 
+def _escalones(res: Resultado) -> list[str]:
+    """Los tres precios de la recomendación, de mayor a menor, con su probabilidad de llegar a la tasa exigida."""
+    p, i, r, v = res.caso.parametros, res.base.indicadores, res.riesgo, res.veredicto
+    eq, ped, conf = (v.escalon(k) for k in ("equilibrio", "pedido", "confianza"))
+    tasa = _pct_limpio(p.tasa_exigida)
+    mediana_asimetrica = next(x for c, x in r.asimetrica.confianza if abs(c - 0.5) < 1e-9)
+    confianza_asimetrica = next(x for c, x in r.asimetrica.confianza if abs(c - v.confianza_exigida) < 1e-9)
+    asimetrica = f"; con rangos asimétricos (más para perder que para ganar), en {pct(ped.prob_asimetrica, 0)}" + (
+        f": con esa forma lo más probable es no llegar (el precio con 50 % de confianza baja a "
+        f"{usd(mediana_asimetrica)}, debajo del pedido)."
+        if ped.prob_asimetrica < 0.5
+        else "."
+    )
+    return [
+        f"1. **{usd_redondo(eq.precio)} es el precio de equilibrio del caso base"
+        + (", no un precio para ofertar**" if eq.prob < v.confianza_exigida else "**")
+        + f" ({usd(eq.precio)} con estos supuestos; {usd(eq.precio / p.superficie_lote_m2)} por m² de lote; "
+        f"{pct(eq.precio / i.ingresos)} de las ventas). Si todo sale como en el caso base, con ese precio el capital "
+        f"propio rinde exactamente la tasa exigida de {tasa} anual (el VAN del capital da 0); pagándolo, llega a la "
+        f"tasa exigida en {pct(eq.prob, 0)} de las simulaciones.",
+        f"2. **Al precio que pide el vendedor, {usd(ped.precio)}, "
+        f"{'conviene' if v.conviene_caso_base else 'no conviene'} en el caso base** (VAN del capital "
+        f"{usd(i.van)}), y el capital llega a la tasa exigida en {pct(ped.prob, 0)} de las simulaciones" + asimetrica,
+        f"3. **Quien exija {pct(v.confianza_exigida, 0)} de confianza no debería pagar más de unos "
+        f"{usd_redondo(conf.precio)}** ({usd(conf.precio)} con estos supuestos; con rangos asimétricos, "
+        f"{usd_redondo(confianza_asimetrica)}).",
+    ]
+
+
+def _que_hacer(res: Resultado) -> str:
+    """La acción que sale de los tres escalones y de los índices de Sobol."""
+    lb, v = res.linea_base, res.veredicto
+    ped, conf = v.escalon("pedido"), v.escalon("confianza")
+    palancas = res.sensibilidad_global[:2]
+    cerrar = (
+        " y ".join(ACCION[g.variable.clave] for g in palancas)
+        + ", que explican "
+        + " y ".join(pct(g.indice.total, 0) for g in palancas)
+        + " de la varianza del VAN (índices de Sobol)"
+    )
+    if ped.prob < v.confianza_exigida:
+        accion = (
+            f"**Qué hacer.** Negociar a la baja: al precio pedido la confianza es {pct(ped.prob, 0)} y llega a "
+            f"{pct(v.confianza_exigida, 0)} recién en {usd_redondo(conf.precio)}. O, antes de firmar, cerrar " + cerrar
+        )
+    else:
+        accion = (
+            f"**Qué hacer.** Al precio pedido la confianza ya es {pct(ped.prob, 0)}. Antes de firmar, conviene cerrar "
+            + cerrar
+        )
+    return (
+        accion + ". "
+        f"La regla del mercado (el terreno vale el {round(lb.incidencia * 100)} % de las ventas) diría "
+        f"{usd(lb.precio_regla)}: {usd(abs(lb.diferencia))} {'más' if lb.diferencia > 0 else 'menos'} que el "
+        "equilibrio del modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno))."
+    )
+
+
 def bloque_recomendacion(res: Resultado) -> str:
-    p, i, lb = res.caso.parametros, res.base.indicadores, res.linea_base
-    pm = res.precio_maximo.precio
+    from inmobiliario.reporte_riesgo import frase_riesgo
+
+    p, i = res.caso.parametros, res.base.indicadores
     cercanos = _mercado(res)[:2]
     simples = _escenarios_simples(res)
     rechazos = [e for e in simples if not e.conviene]
     maximos = sorted(simples, key=lambda e: e.precio_maximo.precio)
     sostiene = [e for e in simples if e.conviene]
     pesimista = res.escenario("pesimista")
-    veredicto = "conviene" if res.conviene else "no conviene"
     lineas = [
         "Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas anuales. "
         "**Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el "
         "mercado: no son datos de ningún cliente ni de ninguna empresa.",
         "",
-        f"**Pagar como máximo unos {usd_redondo(pm)} por el lote** ({usd(pm)} con estos supuestos; "
-        f"{usd(pm / p.superficie_lote_m2)} por m² de lote; {pct(pm / i.ingresos)} de las ventas). Con ese precio el "
-        f"capital propio rinde exactamente la tasa exigida de {_pct_limpio(p.tasa_exigida)} anual: el VAN del capital "
-        "da 0."
-        + (
-            f" Es una cifra tan firme como sus supuestos: con uno solo de los {len(simples)} escenarios adversos, el "
-            f"máximo queda entre {usd_redondo(maximos[0].precio_maximo.precio)} "
-            f"({maximos[0].escenario.nombre.lower()}) y {usd_redondo(maximos[-1].precio_maximo.precio)} "
-            f"({maximos[-1].escenario.nombre.lower()})."
-            if maximos
-            else ""
-        ),
+        "**Cuánto pagar, en tres escalones.** Cada probabilidad es la fracción de las "
+        f"{miles(res.riesgo.n)} simulaciones ([Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) en que el capital "
+        f"llega a la tasa exigida de {_pct_limpio(p.tasa_exigida)} pagando ese precio por el lote.",
         "",
-        f"**Al precio que pide el vendedor, {usd(p.precio_terreno)}, {veredicto}.** El VAN del capital a "
-        f"{_pct_limpio(p.tasa_exigida)} es {usd(i.van)}; la TIR del capital propio, {pct(i.tir_capital)}, y la del "
-        f"proyecto sin deuda, {pct(i.tir_proyecto)}; la utilidad sobre costo, {pct(i.utilidad_sobre_costo)}. "
-        f"La holgura es de {usd(res.holgura)} ({pct(res.holgura / p.precio_terreno)} sobre el pedido). "
-        f"Sin el crédito constructor el máximo sería {usd(res.precio_maximo_sin_credito.precio)}"
+        *_escalones(res),
+        "",
+        _que_hacer(res),
+        "",
+        f"**El caso base.** Al precio pedido, el VAN del capital a {_pct_limpio(p.tasa_exigida)} es {usd(i.van)}; la "
+        f"TIR del capital propio, {pct(i.tir_capital)}, y la del proyecto sin deuda, {pct(i.tir_proyecto)}; la "
+        f"utilidad sobre costo, {pct(i.utilidad_sobre_costo)}. La holgura hasta el equilibrio es de "
+        f"{usd(res.holgura)} ({pct(res.holgura / p.precio_terreno)} sobre el pedido). "
+        f"Sin el crédito constructor el equilibrio sería {usd(res.precio_maximo_sin_credito.precio)}"
         + (
             ", apenas por encima del pedido."
             if 0 <= res.precio_maximo_sin_credito.precio - p.precio_terreno < 0.1 * p.precio_terreno
             else "."
         )
-        + _ventaja_del_credito(res),
+        + _ventaja_del_credito(res)
+        + (
+            f" El equilibrio es una cifra tan firme como sus supuestos: con uno solo de los {len(simples)} escenarios "
+            f"adversos, queda entre {usd_redondo(maximos[0].precio_maximo.precio)} "
+            f"({maximos[0].escenario.nombre.lower()}) y {usd_redondo(maximos[-1].precio_maximo.precio)} "
+            f"({maximos[-1].escenario.nombre.lower()})."
+            if maximos
+            else ""
+        ),
         "",
         "**Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si "
         + " o si ".join(_frase_quiebre(q) for q in cercanos)
@@ -838,10 +914,7 @@ def bloque_recomendacion(res: Resultado) -> str:
         + f"; con los cuatro juntos el precio máximo es {usd(pesimista.precio_maximo.precio)}"
         + (" (ni regalado alcanza la tasa exigida)." if pesimista.precio_maximo.precio < 0 else "."),
         "",
-        "**Antes de firmar, conviene cerrar " + " y ".join(ACCION[q.variable.clave] for q in cercanos) + ".** "
-        f"La regla del mercado (el terreno vale el {round(lb.incidencia * 100)} % de las ventas) diría "
-        f"{usd(lb.precio_regla)}: {usd(abs(lb.diferencia))} {'más' if lb.diferencia > 0 else 'menos'} que el modelo "
-        "(ver [Línea base](#línea-base-la-incidencia-del-terreno)).",
+        frase_riesgo(res),
         "",
         tabla_indicadores(res),
     ]
@@ -849,8 +922,9 @@ def bloque_recomendacion(res: Resultado) -> str:
 
 
 def bloque_ingles(res: Resultado) -> str:
-    p, i, lb = res.caso.parametros, res.base.indicadores, res.linea_base
+    p, i, lb, r, v = res.caso.parametros, res.base.indicadores, res.linea_base, res.riesgo, res.veredicto
     cercanos = _mercado(res)[:2]
+    eq, ped, conf = (v.escalon(k) for k in ("equilibrio", "pedido", "confianza"))
 
     def en(q: Quiebre) -> str:
         nombres = {
@@ -870,25 +944,48 @@ def bloque_ingles(res: Resultado) -> str:
             return f"{nombre} {'drop' if rel < 0 else 'rise'} {abs(rel) * 100:.1f} %"
         return f"{nombre} rises {(q.cambio or 0) * 100:.1f} percentage points"
 
+    palancas_en = {
+        "precio_m2": "sale prices",
+        "costo_obra_m2": "construction costs",
+        "absorcion": "the absorption pace",
+        "meses_obra": "the construction schedule",
+        "tasa_credito": "the loan rate",
+    }
+
     def usd_en(x: float) -> str:
         return f"{'−' if x < 0 else ''}USD {abs(x):,.0f}"
 
     def usd_en_redondo(x: float) -> str:
         return usd_en(round(x / 10_000) * 10_000)
 
+    def pct_en(x: float) -> str:
+        return f"{x * 100:.0f} %"
+
     rechazos = sum(not e.conviene for e in res.escenarios if e.escenario.clave != "pesimista")
     simples = sum(e.escenario.clave != "pesimista" for e in res.escenarios)
+    palancas = res.sensibilidad_global[:2]
+    interacciones = sum(max(0.0, g.indice.interacciones) for g in res.sensibilidad_global)
     return (
-        f"**Answer** (every figure is an assumption; USD, monthly cash flows): pay at most "
-        f"**about {usd_en_redondo(res.precio_maximo.precio)}** for the lot "
-        f"({usd_en(res.precio_maximo.precio)} under these assumptions; "
-        f"{usd_en(res.precio_maximo.precio / p.superficie_lote_m2)} "
-        f"per m² of land, {res.precio_maximo.precio / i.ingresos * 100:.1f} % of sales), the price at which the "
-        f"developer's equity earns exactly its {p.tasa_exigida * 100:.0f} % hurdle. At the seller's asking price "
-        f"({usd_en(p.precio_terreno)}) the equity NPV is {usd_en(i.van)}, "
-        f"the equity IRR {(i.tir_capital or 0) * 100:.1f} % "
-        f"and the unlevered project IRR {(i.tir_proyecto or 0) * 100:.1f} %, with peak equity of "
-        f"{usd_en(i.exposicion_capital)}. The deal is rejected if {en(cercanos[0])} or {en(cercanos[1])}; "
+        f"**Answer** (every figure is an assumption; USD, monthly cash flows): "
+        f"**{usd_en_redondo(eq.precio)} is the base-case break-even price"
+        + (", not the bid**" if eq.prob < v.confianza_exigida else "**")
+        + f" ({usd_en(eq.precio)} under these assumptions; {usd_en(eq.precio / p.superficie_lote_m2)} per m² of land, "
+        f"{eq.precio / i.ingresos * 100:.1f} % of sales): if everything goes as in the base case, the developer's "
+        f"equity earns exactly its {p.tasa_exigida * 100:.0f} % hurdle, but paying it meets the hurdle in "
+        f"{pct_en(eq.prob)} of {r.n:,} correlated Monte Carlo draws (price, cost, absorption, schedule, loan rate). "
+        f"At the seller's asking price ({usd_en(ped.precio)}) the deal "
+        f"{'works' if v.conviene_caso_base else 'does not work'} in the base case (equity NPV {usd_en(i.van)}, "
+        f"equity IRR {(i.tir_capital or 0) * 100:.1f} %, unlevered project IRR {(i.tir_proyecto or 0) * 100:.1f} %, "
+        f"peak equity {usd_en(i.exposicion_capital)}) and meets the hurdle in {pct_en(ped.prob)} of the draws "
+        f"({pct_en(ped.prob_asimetrica)} if the ranges are skewed to the downside). A buyer who wants "
+        f"{pct_en(v.confianza_exigida)} confidence should pay no more than about {usd_en_redondo(conf.precio)}"
+        + (": negotiate down, or first lock in " if ped.prob < v.confianza_exigida else "; before signing, lock in ")
+        + " and ".join(palancas_en[g.variable.clave] for g in palancas)
+        + ", which explain "
+        + " and ".join(pct_en(g.indice.total) for g in palancas)
+        + " of the NPV variance (Sobol indices"
+        + ("; interactions are small). " if interacciones < 0.1 else "). ")
+        + f"In the base case the deal is rejected if {en(cercanos[0])} or {en(cercanos[1])}; "
         f"{rechazos} of the {simples} single adverse scenarios turn the NPV negative. The market rule of thumb "
         f"(land = {lb.incidencia * 100:.0f} % of sales) would pay {usd_en(lb.precio_regla)}, "
         f"{usd_en(abs(lb.diferencia))} {'more' if lb.diferencia > 0 else 'less'} than the model: it ignores the time "
@@ -1167,6 +1264,8 @@ def bloque_sensibilidad(res: Resultado) -> str:
 
 def bloques(res: Resultado) -> dict[str, str]:
     """Contenido de cada bloque del README, por nombre (el principal es ""), en el orden de ``BLOQUES``."""
+    from inmobiliario.reporte_riesgo import bloque_decision, bloque_riesgo, bloque_titular
+
     contenido = {
         "": bloque_recomendacion(res),
         "ingles": bloque_ingles(res),
@@ -1174,6 +1273,9 @@ def bloques(res: Resultado) -> dict[str, str]:
         "linea-base": bloque_linea_base(res),
         "validacion": bloque_validacion(res),
         "sensibilidad": bloque_sensibilidad(res),
+        "riesgo": bloque_riesgo(res),
+        "titular": bloque_titular(res),
+        "decision": bloque_decision(res),
     }
     return {nombre: contenido[nombre] for nombre in BLOQUES}
 
@@ -1195,12 +1297,19 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "escenarios.png": "Precio máximo del terreno en cada escenario adverso",
         "tornado.png": "Tornado del VAN del capital al precio pedido",
     }
+    from inmobiliario.reporte_riesgo import TITULOS_RIESGO
+
+    titulos |= TITULOS_RIESGO
     lineas = [
         "# Reporte: cuánto pagar por un terreno",
         "",
         f"> {AVISO}",
         "",
         "Generado por `python -m inmobiliario report`. Se regenera igual con `make reproducir`.",
+        "",
+        "## En una tabla",
+        "",
+        contenido["titular"],
         "",
         "## Recomendación",
         "",
@@ -1221,6 +1330,14 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "## Sensibilidad",
         "",
         contenido["sensibilidad"],
+        "",
+        "## Riesgo: cuánto creerle al precio máximo",
+        "",
+        contenido["riesgo"],
+        "",
+        "## Mapa de decisión, crédito y cascada",
+        "",
+        contenido["decision"],
         "",
         "## Figuras",
         "",
@@ -1250,5 +1367,5 @@ def actualizar_readme(ruta: Path, res: Resultado) -> bool:
     if not encontrado:
         return False
     if nuevo != texto:
-        ruta.write_text(nuevo, encoding="utf-8")
+        ruta.write_text(nuevo, encoding="utf-8", newline="\n")
     return True

@@ -127,8 +127,13 @@ def tir(flujo: list[float]) -> float | None:
     return float((1 + (bajo + alto) / 2) ** 12 - 1)
 
 
-def flujos(p: Parametros) -> FlujosMensuales:
-    """Parámetros → flujos mensuales por componente → indicadores. Pasos de ``docs/metodo.md`` §2."""
+def flujos(p: Parametros, calcular_tir: bool = True) -> FlujosMensuales:
+    """Parámetros → flujos mensuales por componente → indicadores. Pasos de ``docs/metodo.md`` §2.
+
+    Con ``calcular_tir=False`` las dos TIR quedan en ``None`` y todo lo demás sale igual: es para
+    las simulaciones y las búsquedas, que evalúan miles de casos y solo miran el VAN (cada TIR son
+    200 VAN por bisección: nueve décimas del tiempo de un caso).
+    """
     # 1. Calendario.
     fin_obra = p.meses_proyecto + p.meses_obra
     entrega = fin_obra + 1  # escrituras de la preventa
@@ -241,8 +246,8 @@ def flujos(p: Parametros) -> FlujosMensuales:
     indicadores = Indicadores(
         van=van(flujo_capital, r),
         van_proyecto=van(flujo_proyecto, r),
-        tir_proyecto=tir(flujo_proyecto),
-        tir_capital=tir(flujo_capital),
+        tir_proyecto=tir(flujo_proyecto) if calcular_tir else None,
+        tir_capital=tir(flujo_capital) if calcular_tir else None,
         ingresos=ingresos,
         costo_total=costo_total,
         utilidad=utilidad,
@@ -313,8 +318,11 @@ class PrecioMaximo:
     van: float  # el VAN con ese precio (≈ 0)
 
 
-def precio_maximo_terreno(p: Parametros) -> PrecioMaximo:
+def precio_maximo_terreno(p: Parametros, base: FlujosMensuales | None = None) -> PrecioMaximo:
     """Precio del terreno que deja el VAN del capital en cero a la tasa exigida.
+
+    ``base`` son los flujos de ``p`` si ya están calculados (ahorra una evaluación en las
+    simulaciones); si no, se calculan acá.
 
     El terreno se paga en el mes 0, así que el VAN baja USD 1 por cada dólar de precio, menos lo
     que ese dólar ahorra de IUE al cierre si la utilidad es positiva:
@@ -323,8 +331,7 @@ def precio_maximo_terreno(p: Parametros) -> PrecioMaximo:
     precio* = precio + VAN / (1 − IUE · d). Si en el camino la utilidad cambia de signo, el IUE
     deja de bajar con el precio y la recta cambia de pendiente: entonces se usa bisección.
     """
-    base = flujos(p)
-    ind = base.indicadores
+    ind = (base or flujos(p, calcular_tir=False)).indicadores
     d = (1 + tasa_mensual(p.tasa_exigida)) ** -ind.mes_cierre
     pendiente = 1 - (p.iue * d if ind.utilidad > 0 else 0.0)
     candidato = p.precio_terreno + ind.van / pendiente
@@ -351,4 +358,4 @@ def precio_maximo_terreno(p: Parametros) -> PrecioMaximo:
 
 
 def _van_con_terreno(p: Parametros, precio: float) -> float:
-    return flujos(replace(p, precio_terreno=precio)).indicadores.van
+    return flujos(replace(p, precio_terreno=precio), calcular_tir=False).indicadores.van

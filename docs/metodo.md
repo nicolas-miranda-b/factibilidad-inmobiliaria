@@ -290,21 +290,144 @@ cada indicador, en el caso base y en tres casos más que recorren otros caminos 
 repago parcial; venta solo contra entrega; la combinación pesimista, sin IUE y con cobertura cero).
 Además comprueba que cada fórmula apunte a la columna que dice su encabezado.
 
-## 7. Figuras
+## 7. Riesgo: Monte Carlo con variables correlacionadas (`riesgo.py`)
+
+**Qué hace.** Sortea a la vez cinco variables, siempre al precio del terreno que pide el vendedor:
+precio de venta, costo de obra, absorción, plazo de obra y tasa del crédito. Para cada sorteo
+evalúa el modelo completo (`flujos`, sin las TIR) y guarda el VAN del capital, el precio máximo del
+terreno, la utilidad después del IUE, la exposición máxima, la cobertura mínima y la caja acumulada.
+
+**Distribuciones (supuestos).** Cada variable es una triangular con el caso base como moda. La
+principal es simétrica, con medio ancho igual al doble del rango del tornado (precio y costo ±20 %,
+absorción ±60 %, plazo ±8 meses, tasa ±6 pp): así el rango del tornado es el intervalo central del
+75 % y no se agrega ninguna cifra nueva. La alternativa es asimétrica, una estimación de tres puntos
+de quien ya hizo obras (precio −15 % / +10 %, costo −5 % / +25 %, absorción −50 % / +40 %, plazo
+−2 / +10 meses, tasa −1 / +5 pp). La tasa exigida no se sortea: es la vara del desarrollador.
+
+**Cómo se sortea.**
+
+1. *Hipercubo latino*: en cada dimensión, cada uno de los $n$ estratos de probabilidad $1/n$ recibe
+   exactamente un punto, $u = (i + U)/n$ barajado (Fisher-Yates con `random.Random`). Cubre los
+   rangos más parejo que el sorteo simple y baja el error de las medias.
+2. *Cópula gaussiana*: $z = \Phi^{-1}(u)$, $z' = L z$ con $L L^\top = R$ (Cholesky a mano, con
+   `math.fsum`), $u' = \Phi(z')$. Cada variable conserva su distribución y el par queda con
+   correlación de rangos $\rho_s = \tfrac{6}{\pi}\arcsin(r/2)$. Correlaciones (supuestos): precio y
+   absorción 0,5 (un mercado fuerte vende más caro y más rápido); costo y plazo 0,5 (la obra que se
+   atrasa también cuesta más); precio y costo 0,2; absorción y tasa del crédito −0,3.
+3. *Triangular inversa*: $x = a + \sqrt{u (b - a)(c - a)}$ si $u \le (c - a)/(b - a)$; si no,
+   $x = b - \sqrt{(1 - u)(b - a)(b - c)}$, con $a$ el mínimo, $c$ la moda (0) y $b$ el máximo. El
+   cambio se redondea a 6 decimales (a meses enteros en el plazo).
+
+**Precio máximo sin volver a evaluar.** El VAN es lineal por tramos en el precio del terreno, con un
+solo quiebre donde la utilidad se hace cero (§3). Con $a = \tau_{IUE}\,\delta$ y $x = V_T - V_T^0$:
+
+```math
+\text{VAN}(x) = \text{VAN}_0 - x - a\big(\max(0, U_0 - x) - \max(0, U_0)\big)
+```
+
+Se resuelve en el tramo con utilidad y, si la solución cae fuera, en el otro. Da el mismo precio que
+`precio_maximo_terreno` (USD 0,05), también donde aquella biseca: lo prueba `tests/test_riesgo.py`.
+Como $\text{VAN} \ge 0 \iff V_T^* \ge V_T$, la probabilidad de llegar a la tasa exigida pagando
+$X$ es la fracción de corridas con precio máximo $\ge X$, y el precio con confianza $c$ es el
+cuantil $1 - c$ del precio máximo.
+
+**Resúmenes.** $P(\text{VAN} < 0)$; $P(\text{utilidad después del IUE} < 0)$ (perder plata, sin
+descontar); cuantiles del VAN; valor en riesgo (cuantil 5 %) y su cola (el VAN medio del 5 % peor);
+cuantiles de la exposición máxima; $P(\text{cobertura mínima} < 1)$; el abanico de la caja
+acumulada (cuantiles mes a mes; cada corrida queda en su saldo final después de su cierre); y,
+para cada escenario del README, la probabilidad de que sus variables salgan igual o peor (exacta
+con la triangular si mueve una sola; contando corridas si mueve varias) y la fracción de corridas
+con un VAN menor.
+
+**Validación.** El error de cada cifra sale de repetir el hipercubo en $R$ réplicas independientes
+(10 de 1.000): error estándar $= s/\sqrt{R}$. `python -m inmobiliario riesgo --replicas 50` repite la
+simulación con 50.000 corridas para comprobar que las cifras del README ya convergieron. Las pruebas
+comprueban que sin cópula cada variable cae exactamente una vez por estrato de su triangular, que
+la cópula da la correlación de rangos esperada (±0,04 con 4.000 puntos), que la fórmula por tramos
+coincide con el modelo y que la simulación es determinista.
+
+**Qué no hace.** No estima las distribuciones de datos: son supuestos, y la variante asimétrica
+muestra cuánto cambia la respuesta con la forma. No sortea la tasa exigida, el descuento ni el
+inicio de la preventa, ni modela resciliaciones o morosidad. La absorción sorteada es constante en
+cada corrida (no hay rachas).
+
+## 8. Sensibilidad global: índices de Sobol (`sobol.py`)
+
+**Qué mide.** Con las cinco variables independientes en sus triangulares, la varianza del VAN se
+reparte en lo que explica cada variable sola (primer orden, $S_i$) y lo que explica con todas sus
+interacciones (total, $S_{T_i}$). $S_{T_i} - S_i$ es lo que el tornado, que mueve una variable a la
+vez desde el caso base, no puede ver.
+
+**Estimador** (Saltelli y otros, 2010). Dos muestras independientes $A$ y $B$ de $n$ puntos
+(hipercubos latinos) y, para cada variable $i$, la matriz $A_B^{(i)}$: $A$ con la columna $i$
+tomada de $B$. Con $f$ el VAN y $V$ la varianza de $f(A) \cup f(B)$:
+
+```math
+S_i = \frac{1}{nV}\sum_j \big(f(B)_j - \bar f\big)\big(f(A_B^{(i)})_j - f(A)_j\big) \qquad
+S_{T_i} = \frac{1}{2nV}\sum_j \big(f(A)_j - f(A_B^{(i)})_j\big)^2 \ \ \text{(Jansen)}
+```
+
+Son $n(k + 2)$ evaluaciones: con 8 bloques de 256 puntos y $k = 5$, 14.336. El error de cada
+índice sale de la dispersión entre bloques.
+
+**Validación.** `tests/test_sobol.py` estima los índices de la función de Ishigami ($a = 7$,
+$b = 0{,}1$), que tienen fórmula: $S_1 = 0{,}314$, $S_2 = 0{,}442$, $S_3 = 0$, $S_{T_1} = 0{,}558$,
+$S_{T_3} = 0{,}244$ (la tercera variable solo actúa en interacción). Los recupera a ±0,04. Con una
+función lineal, $S_i = S_{T_i} = c_i^2 / \sum c^2$.
+
+**Qué no hace.** Supone variables independientes (con correlaciones los índices dejan de sumar 1).
+Depende de los rangos, como el tornado: no reemplaza a los quiebres, que no dependen de ninguno.
+
+## 9. Mapa de decisión, estructura de capital y cascada (`decision.py`)
+
+**Mapa de decisión.** El precio máximo del terreno y el VAN al precio pedido en una grilla de
+precio de venta (−20 % a +15 %) × costo de obra (−10 % a +30 %), de a 1,25 puntos. La frontera
+VAN = 0 al precio pedido se resuelve por bisección del precio de venta (50 pasos) para cada costo
+de la grilla; en ella el precio máximo es exactamente el pedido. Con el costo del caso base es el
+quiebre del precio, y con el precio del caso base, el del costo: lo prueba `tests/test_decision.py`.
+
+**Estructura de capital.** El precio máximo para cada combinación de crédito (0 % a 80 % del costo
+de obra) y tasa del crédito (6 % a 22 %). La **tasa de indiferencia** es la tasa del crédito con
+la que tomar el crédito del caso deja el precio máximo igual que sin crédito (bisección entre 0 % y
+100 %); por debajo el crédito suma, por encima resta. El riesgo de cada nivel de crédito (0 %,
+25 %, 50 %, 75 %) se mide repitiendo las mismas 2.500 primeras corridas del Monte Carlo con ese
+crédito: VAN medio, $P(\text{VAN} < 0)$, VAN del 5 % peor y capital mediano puesto. Supone la misma
+tasa exigida con y sin deuda; por eso se informa también la cola sobre el capital puesto, que es lo
+que crece con el apalancamiento.
+
+**Cascada.** Con el terreno al precio máximo el VAN del capital es cero, así que
+
+```math
+V_T^* = \sum_t \frac{\text{flujo del capital}_t + V_T^*\,\mathbf{1}[t = 0]}{(1 + r_m)^t}
+```
+
+se abre por componente: las ventas sin descontar, lo que se pierde por cobrarlas con el tiempo
+(valor presente menos nominal), y el valor presente de la obra, el proyecto, las comisiones y el
+marketing, los gastos generales, el IT, el crédito (desembolsos, intereses pagados y repagos) y el
+IUE. La suma da el precio máximo (USD 0,05; lo prueba `tests/test_decision.py`).
+
+## 10. Figuras
 
 Paleta categórica de orden fijo, separable con daltonismo: simulando protanopia y deuteranopia
 con las matrices de Machado, Oliveira y Fernandes (2009), el peor par de vecinos queda a ΔE 11,8
 (distancia en OKLab × 100; por debajo de 8 se confunden). Lo calcula `tests/test_paleta.py`.
+El mapa de decisión usa una escala divergente de naranja a azul con un gris neutro en el precio
+pedido (los dos polos son colores de la paleta); el abanico de caja, el azul con dos opacidades.
 Azul `#257de0`, naranja `#f47230`, aguamarina `#00b894`, amarillo `#f2a600` y rosa `#ee7fac`.
 Como cuatro de ellos no llegan a 3:1 de contraste sobre blanco, cada figura lleva
 etiquetas directas y leyenda, y el README tiene las mismas cifras en tablas. Subir y bajar (puente
 y tornado) van en azul y naranja; los totales y el resultado del modelo, en azul oscuro `#0e3d7e`.
 Cada eje dice su unidad.
 
-## 8. Reproducibilidad
+## 11. Reproducibilidad
 
-No hay azar: el modelo es determinista. Las figuras, los CSV, el JSON y el README salen iguales en
-dos corridas seguidas. La planilla también: openpyxl guarda la hora en el zip y en
+El modelo es determinista y el azar del Monte Carlo y de Sobol sale de `random.Random` con semilla
+fija: su `random()` (Mersenne Twister) da la misma secuencia en cualquier sistema y versión de
+Python. Lo sorteado se redondea a 6 decimales antes de entrar al modelo, las sumas de los
+estimadores usan `math.fsum` (exactas, sin depender del orden) y lo que se escribe va redondeado:
+una diferencia en el último bit de `log`, `erf` o `pow` entre sistemas no cambia ninguna cifra.
+No se usa numpy ni nada que dependa de hilos. Las figuras, los CSV, el JSON y el README salen
+iguales en dos corridas seguidas. La planilla también: openpyxl guarda la hora en el zip y en
 `docProps/core.xml`, y `planilla.py` la reemplaza por una fecha fija. También fija el sistema de
 origen de cada entrada del zip (Unix), que si no cambia un byte entre Windows y Linux.
 

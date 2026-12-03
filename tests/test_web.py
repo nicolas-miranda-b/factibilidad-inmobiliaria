@@ -6,6 +6,7 @@ import json
 import re
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -83,6 +84,51 @@ def test_json_valido_y_determinista(tmp_path: Path, resultado: Resultado) -> Non
     assert "NaN" not in a.decode("utf-8")
     assert "Infinity" not in a.decode("utf-8")
     assert datos["base"]["precio_maximo"]["metodo"] == precio_maximo_terreno(resultado.caso.parametros).metodo
+    assert len(a) < 400_000  # compacto para la página
+
+
+def test_claves_nuevas_del_riesgo(datos: dict[str, Any], resultado: Resultado) -> None:
+    """Las claves que agregó el análisis de riesgo, con la forma que documenta el README."""
+    r = datos["riesgo"]
+    assert r["simulaciones"] == resultado.riesgo.n
+    assert sum(r["histograma"]["cuentas"]) == r["simulaciones"]
+    percentiles = r["percentiles_precio_maximo"]
+    assert len(percentiles) == 101
+    assert percentiles == sorted(percentiles)
+    # P(VAN ≥ 0) al precio pedido sale de los percentiles del precio máximo (interpolando).
+    pedido = resultado.caso.parametros.precio_terreno
+    debajo = sum(x < pedido for x in percentiles) / 100
+    assert debajo == pytest.approx(r["prob_van_negativo"], abs=0.011)
+    assert len(r["muestra"]["van"]) == len(r["muestra"]["cambios"]) == resultado.riesgo.supuestos.muestra_web
+    assert all(len(c) == len(r["muestra"]["variables"]) for c in r["muestra"]["cambios"])
+    abanico = r["abanico"]
+    assert {len(v) for k, v in abanico.items()} == {len(abanico["meses"])}
+    m = datos["mapa_decision"]
+    assert len(m["precio_maximo"]) == len(m["costos"])
+    assert {len(fila) for fila in m["precio_maximo"]} == {len(m["precios"])}
+    c = datos["estructura_capital"]
+    assert len(c["precio_maximo"]) == len(c["tasas"])
+    assert {len(fila) for fila in c["precio_maximo"]} == {len(c["creditos"])}
+    assert sum(t["valor"] for t in datos["cascada"]) == pytest.approx(resultado.precio_maximo.precio, abs=0.1)
+    assert datos["sensibilidad_global"][0]["variable"] == "precio_m2"
+
+
+def test_veredicto_en_el_json(datos: dict[str, Any], resultado: Resultado) -> None:
+    """La clave nueva ``veredicto``: los tres escalones de la recomendación con sus probabilidades."""
+    v = datos["veredicto"]
+    assert v["conviene_caso_base"] == resultado.conviene
+    assert v["confianza_exigida"] == 0.8
+    escalones = {e["clave"]: e for e in v["escalones"]}
+    assert [e["clave"] for e in v["escalones"]] == ["equilibrio", "pedido", "confianza"]
+    assert escalones["equilibrio"]["precio"] == round(resultado.precio_maximo.precio)
+    assert escalones["pedido"]["precio"] == resultado.caso.parametros.precio_terreno
+    # Coincide con lo que ya traía el JSON: el precio con 80 % de confianza y P(VAN < 0) al precio pedido.
+    ochenta = next(c["precio"] for c in datos["riesgo"]["confianza"] if c["confianza"] == 0.8)
+    assert escalones["confianza"]["precio"] == ochenta
+    assert escalones["pedido"]["prob"] == pytest.approx(1 - datos["riesgo"]["prob_van_negativo"], abs=1e-4)
+    asimetrica = datos["riesgo"]["variantes"]["asimetrica"]["prob_van_negativo"]
+    assert escalones["pedido"]["prob_asimetrica"] == pytest.approx(1 - asimetrica, abs=1e-4)
+    assert escalones["confianza"]["prob"] == pytest.approx(0.8, abs=2e-4)
 
 
 def test_el_readme_documenta_cada_clave(datos: dict[str, object]) -> None:

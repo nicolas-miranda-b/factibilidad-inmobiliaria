@@ -1,0 +1,6 @@
+escenario,nombre,van_usd,percentil_en_la_simulacion,probabilidad_igual_o_peor,de
+precio,Precio de venta −10 %,-151107.42,0.235400,0.125000,triangular
+absorcion,Absorción 30 % más lenta,-52097.00,0.326000,0.125000,triangular
+costo,Costo de obra +15 %,-158237.30,0.229500,0.031250,triangular
+tasa,Tasa del crédito +3 pp,117377.21,0.501700,0.125000,triangular
+pesimista,Combinación pesimista (las cuatro juntas),-713665.05,0.020000,0.000300,corridas

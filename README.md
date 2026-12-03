@@ -3,11 +3,25 @@
 [![CI](https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/inmobiliario/>
 
 Un caso de decisión, no solo una planilla: un desarrollador evalúa comprar un lote en Santa Cruz de
-la Sierra (Bolivia) para un edificio de unos 60 departamentos. El modelo arma el flujo de caja mes a
-mes desde la compra del lote (terreno, permisos, obra en curva en S, preventa y ventas por absorción,
-comisiones, gastos, impuestos y un crédito constructor), resuelve **el precio máximo que puede pagar
-por el terreno sin bajar de su retorno exigido** y dice **qué variable haría rechazar el proyecto**.
-Una regla del mercado sirve de comparación y una planilla con fórmulas de Excel, de contraste.
+la Sierra (Bolivia) para un edificio de unos 60 departamentos y quiere saber **cuánto puede pagar sin
+que su capital rinda menos de lo que exige**, **qué lo haría rechazar** y **con qué probabilidad
+sale bien**. El modelo arma el flujo de caja mes a mes, resuelve el precio máximo del terreno, lo
+pone a prueba con escenarios, quiebres, una simulación de Monte Carlo con variables correlacionadas
+e índices de Sobol, y lo contrasta con una regla del mercado y con una planilla de Excel que da lo
+mismo, celda por celda.
+
+<!-- cifras-titular:inicio -->
+| | |
+|---|---:|
+| **Veredicto: al precio pedido conviene en el caso base, no con 80 % de confianza** (probabilidad de llegar a la tasa exigida pagando cada precio, 10.000 simulaciones) | equilibrio USD 820.667: 46 % · pedido USD 650.000: 62 % (31 % con rangos asimétricos) · **USD 418.337: 80 %** |
+| **Precio máximo del lote en el caso base** (VAN del capital = 0 a 20 %) | **USD 820.667** |
+| Al precio pedido (USD 650.000): VAN y TIR del capital en el caso base | USD 145.598 · 26,8 % |
+| Lo que más pesa en el VAN (índices de Sobol) | precio de venta 52 %, costo de obra 26 % |
+| Quiebres más cercanos (una variable a la vez) | precio de venta −4,9 % · costo de obra +7,2 % |
+| La regla del 15 % de las ventas | paga USD 100.858 de más |
+<!-- cifras-titular:fin -->
+
+![Probabilidad de llegar a la tasa exigida según lo que se pague por el lote](docs/img/confianza.png)
 
 > **Todo es supuesto.** El proyecto, la mezcla de departamentos, los precios, los costos, el
 > crédito, los impuestos y la tasa exigida son órdenes de magnitud plausibles para Santa Cruz,
@@ -27,11 +41,13 @@ IUE on profit) and a construction loan drawn with progress and repaid from closi
 land price is the one at which the equity NPV at the required return is zero, solved in closed
 form (the land is paid in month 0, so the NPV is linear in it) with a bisection fallback when the
 profit tax kink breaks linearity. Adverse scenarios, tipping points, a tornado and the market rule
-of thumb test the answer; an Excel workbook written with live formulas reproduces it cell by cell.
+of thumb test the answer; a Monte Carlo with correlated inputs, Sobol indices, a price × cost decision
+map and a capital-structure sweep say how much to trust it; an Excel workbook written with live
+formulas reproduces it cell by cell.
 `make reproducir` regenerates every number, sentence and figure below. Every input is an assumption.
 
 <!-- cifras-ingles:inicio -->
-**Answer** (every figure is an assumption; USD, monthly cash flows): pay at most **about USD 820,000** for the lot (USD 820,667 under these assumptions; USD 513 per m² of land, 13.4 % of sales), the price at which the developer's equity earns exactly its 20 % hurdle. At the seller's asking price (USD 650,000) the equity NPV is USD 145,598, the equity IRR 26.8 % and the unlevered project IRR 20.5 %, with peak equity of USD 1,190,598. The deal is rejected if sale prices drop 4.9 % or construction costs rise 7.2 %; 3 of the 4 single adverse scenarios turn the NPV negative. The market rule of thumb (land = 15 % of sales) would pay USD 921,525, USD 100,858 more than the model: it ignores the time between paying for the land and collecting the sales, the absorption pace and the construction loan. An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell.
+**Answer** (every figure is an assumption; USD, monthly cash flows): **USD 820,000 is the base-case break-even price, not the bid** (USD 820,667 under these assumptions; USD 513 per m² of land, 13.4 % of sales): if everything goes as in the base case, the developer's equity earns exactly its 20 % hurdle, but paying it meets the hurdle in 46 % of 10,000 correlated Monte Carlo draws (price, cost, absorption, schedule, loan rate). At the seller's asking price (USD 650,000) the deal works in the base case (equity NPV USD 145,598, equity IRR 26.8 %, unlevered project IRR 20.5 %, peak equity USD 1,190,598) and meets the hurdle in 62 % of the draws (31 % if the ranges are skewed to the downside). A buyer who wants 80 % confidence should pay no more than about USD 420,000: negotiate down, or first lock in sale prices and construction costs, which explain 52 % and 26 % of the NPV variance (Sobol indices; interactions are small). In the base case the deal is rejected if sale prices drop 4.9 % or construction costs rise 7.2 %; 3 of the 4 single adverse scenarios turn the NPV negative. The market rule of thumb (land = 15 % of sales) would pay USD 921,525, USD 100,858 more than the model: it ignores the time between paying for the land and collecting the sales, the absorption pace and the construction loan. An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell.
 <!-- cifras-ingles:fin -->
 
 ## La pregunta
@@ -49,13 +65,19 @@ un edificio de 60 departamentos y quiere saber dos cosas antes de ofertar:
 <!-- cifras:inicio -->
 Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas anuales. **Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el mercado: no son datos de ningún cliente ni de ninguna empresa.
 
-**Pagar como máximo unos USD 820 mil por el lote** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0. Es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, el máximo queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
+**Cuánto pagar, en tres escalones.** Cada probabilidad es la fracción de las 10.000 simulaciones ([Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) en que el capital llega a la tasa exigida de 20 % pagando ese precio por el lote.
 
-**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %).
+1. **USD 820 mil es el precio de equilibrio del caso base, no un precio para ofertar** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Si todo sale como en el caso base, con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual (el VAN del capital da 0); pagándolo, llega a la tasa exigida en 46 % de las simulaciones.
+2. **Al precio que pide el vendedor, USD 650.000, conviene en el caso base** (VAN del capital USD 145.598), y el capital llega a la tasa exigida en 62 % de las simulaciones; con rangos asimétricos (más para perder que para ganar), en 31 %: con esa forma lo más probable es no llegar (el precio con 50 % de confianza baja a USD 513.289, debajo del pedido).
+3. **Quien exija 80 % de confianza no debería pagar más de unos USD 420 mil** (USD 418.337 con estos supuestos; con rangos asimétricos, USD 260 mil).
+
+**Qué hacer.** Negociar a la baja: al precio pedido la confianza es 62 % y llega a 80 % recién en USD 420 mil. O, antes de firmar, cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora), que explican 52 % y 26 % de la varianza del VAN (índices de Sobol). La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 100.858 más que el equilibrio del modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
+
+**El caso base.** Al precio pedido, el VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura hasta el equilibrio es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el equilibrio sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %). El equilibrio es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
 
 **Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si el precio de venta baja 4,9 % (a USD 1.336 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 7,2 % más (USD 515 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). 3 de los 4 escenarios adversos, solos, lo hacen rechazar (todos menos el de tasa del crédito +3 pp); con los cuatro juntos el precio máximo es −USD 145.523 (ni regalado alcanza la tasa exigida).
 
-**Antes de firmar, conviene cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora).** La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 100.858 más que el modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
+**Cuánto creerle.** Las probabilidades de los escalones salen de mover a la vez las cinco variables de mercado (10.000 simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) con rangos que también son supuestos. Al precio pedido el capital pierde plata en 2 % de los casos: el riesgo principal no es perder, es rendir menos que el 20 %. Las correlaciones casi no cambian la probabilidad al precio pedido (62 % con ellas, 61 % sin ellas); la forma de los rangos pesa más (31 % con los asimétricos). Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres de «Qué lo haría rechazar», en cambio, no dependen de ningún rango.
 
 |  | Al precio pedido (USD 650.000) | Al precio máximo (USD 820.667) |
 |---|---:|---:|
@@ -77,10 +99,38 @@ Cada curva es el precio del terreno con el que el capital rinde exactamente la t
 la curva azul cruza el precio pedido está la TIR del capital al precio pedido; donde cruza la
 tasa exigida, el precio máximo.
 
+## Galería
+
+| | |
+|---|---|
+| ![Distribución del VAN](docs/img/riesgo_van.png) | ![Mapa de decisión](docs/img/mapa_decision.png) |
+| **Distribución del VAN** al precio pedido en 10.000 simulaciones y dónde caen los escenarios del README: ninguno es el peor caso. | **Mapa de decisión**: el precio máximo del lote con el precio de venta y el costo de obra movidos juntos, y la frontera VAN = 0. |
+| ![Abanico de la caja](docs/img/abanico_caja.png) | ![Sensibilidad global](docs/img/sobol.png) |
+| **Abanico de la caja** del capital propio: cuánta plata hay que poner y cuándo vuelve. | **Sensibilidad global** (Sobol): qué parte de la varianza del VAN explica cada variable, contra el puesto en el tornado. |
+| ![Estructura de capital](docs/img/estructura_capital.png) | ![Cascada del precio máximo](docs/img/cascada.png) |
+| **Estructura de capital**: cuánto vale el lote según el crédito y su tasa, y cuánto pesa la cola mala sobre el capital. | **Cascada**: de las ventas al precio máximo del lote, en valor presente; suma exacta. |
+
+## Qué técnica y por qué
+
+| Técnica | Qué responde | Contra qué se compara | Cómo se valida |
+|---|---|---|---|
+| Flujo de caja mensual y precio máximo cerrado ([método](docs/metodo.md) §2–3) | Cuánto pagar para que el capital rinda la tasa exigida | La regla «el terreno vale 15 % de las ventas» | Dos casos a mano y una planilla con fórmulas de Excel evaluada por un motor independiente |
+| Quiebres y tornado (§4) | Qué variable, sola, lo haría rechazar | — | En cada quiebre el VAN cruza cero y es el primer cruce |
+| Monte Carlo: hipercubo latino, cópula gaussiana, triangulares (§7) | Con qué probabilidad sale bien y cuánto pagar con una confianza dada | Los escenarios deterministas del README | Error estándar entre réplicas; corrida de 50.000 y otra semilla; la variante asimétrica y la sin correlaciones |
+| Índices de Sobol, Saltelli y Jansen (§8) | Qué variable pesa más con todas moviéndose a la vez, y si interactúan | El tornado, que mueve una a la vez | La función de Ishigami, de índices conocidos, y una lineal |
+| Mapa de decisión (§9) | Cuánto precio de venta hay que conseguir por cada punto de sobrecosto | Los quiebres de una variable | La frontera pasa por los dos quiebres; el VAN es cero sobre ella |
+| Estructura de capital (§9) | Cuánto crédito conviene según la tasa, y a qué riesgo | El caso sin crédito | Con 0 % de crédito da el precio sin crédito; con el del caso, el del modelo |
+| Cascada en valor presente (§9) | De dónde sale el precio máximo, componente por componente | — | Suma exactamente el precio máximo |
+
+Todo en Python puro (`random`, `math`, `statistics`), sin numpy: el mismo modelo que la página porta a
+TypeScript, y las mismas cifras en Windows y en Linux.
+
 ## Recorrido de 3 minutos
 
-1. **La respuesta (30 s).** Los dos primeros párrafos de [Recomendación](#recomendación): el precio
-   máximo y si conviene al precio que pide el vendedor.
+1. **La respuesta (45 s).** En [Recomendación](#recomendación), los tres escalones, «Qué hacer» y
+   «Cuánto creerle»: el precio de equilibrio del caso base, qué tan probable es llegar a la tasa
+   exigida al precio que pide el vendedor, cuánto pagar para tener 80 % de confianza y qué tan firmes
+   son esas probabilidades.
 2. **De dónde sale la plata (45 s).** La figura de flujos (`docs/img/flujos.png`): cuánto capital
    pone el desarrollador antes de cobrar las escrituras y cuándo lo recupera.
 3. **Qué lo haría rechazar (45 s).** La tabla de quiebres y el tornado en
@@ -89,6 +139,9 @@ tasa exigida, el precio máximo.
    (`docs/img/linea_base.png`): el tiempo, la absorción y la deuda.
 5. **Cuánto creerle a la cuenta (30 s).** [Validación](#validación): dos casos a mano y una
    planilla con fórmulas de Excel que da lo mismo, celda por celda.
+6. **Cuánto creerle al precio (30 s).** [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo): la
+   probabilidad de llegar a la tasa exigida según lo que se pague (`docs/img/confianza.png`) y qué
+   pasa si la incertidumbre es asimétrica.
 
 ## Datos y licencias
 
@@ -176,6 +229,9 @@ Código bajo licencia MIT (ver [Licencia](#licencia)).
    signo en el camino (el IUE deja de bajar con el precio y la recta se quiebra), se biseca.
 8. **Sensibilidad.** Escenarios adversos, quiebres de cada variable y un tornado, siempre al precio
    que pide el vendedor.
+9. **Riesgo y decisión.** Un Monte Carlo con las variables de mercado correlacionadas, índices de
+   Sobol, el mapa precio × costo con su frontera, el crédito según su tasa y la cascada del precio
+   máximo (ver [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)).
 
 **Cobertura de la deuda: por qué no el DSCR.** El DSCR (flujo operativo / servicio de la deuda) es
 el indicador de un crédito para un activo que ya renta. En un crédito de desarrollo no hay flujo
@@ -224,7 +280,7 @@ El orden importa (cada paso se mide con los anteriores ya puestos); el total no:
 
 ## Validación
 
-Tres comprobaciones, todas en `make check`:
+Cuatro comprobaciones, todas en `make check`:
 
 - **Dos casos chicos resueltos a mano** ([`validacion.py`](src/inmobiliario/validacion.py)): uno
   con una sola venta, de TIR exacta, y otro con todos los componentes (preventa, cuotas por avance,
@@ -234,6 +290,12 @@ Tres comprobaciones, todas en `make check`:
   nunca pasa el tope y se repaga entera; el VAN baja si sube la tasa; con el precio máximo el VAN
   da 0 y la TIR del capital es la exigida; en cada quiebre el VAN cruza cero y es el primer cruce;
   dos corridas dan archivos idénticos.
+- **El riesgo y la decisión** (`tests/test_riesgo.py`, `test_sobol.py`, `test_decision.py`): el
+  hipercubo deja un punto por estrato y la cópula, la correlación de rangos pedida; el precio máximo
+  por tramos de cada simulación es el del modelo; Sobol recupera los índices conocidos de la función
+  de Ishigami; la frontera del mapa pasa por los dos quiebres; la cascada suma el precio máximo; y la
+  corrida grande (`python -m inmobiliario riesgo --replicas 50`) da las mismas cifras dentro de su
+  error.
 
 <!-- cifras-validacion:inicio -->
 | Caso | Qué se compara | A mano | Modelo |
@@ -295,6 +357,101 @@ El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta
 
 ![Tornado: VAN del capital al precio pedido con cada variable en su valor bajo y alto](docs/img/tornado.png)
 
+## Riesgo: cuánto creerle al precio máximo
+
+Los escenarios mueven una variable (o las cuatro juntas) a un valor elegido, y no dicen qué tan
+probable es cada uno. El Monte Carlo sortea a la vez las cinco variables de mercado y de obra que
+se pueden cotizar (precio de venta, costo de obra, absorción, plazo de obra y tasa del crédito),
+con correlaciones entre ellas, y devuelve una **distribución** del VAN y del precio máximo: con qué
+probabilidad el capital llega a la tasa exigida, cuánto se pierde en la cola mala y qué precio del
+lote deja una confianza dada. Método y validación en [`docs/metodo.md`](docs/metodo.md) §7–8.
+
+<!-- cifras-riesgo:inicio -->
+**Qué se sortea.** 10.000 simulaciones (10 réplicas independientes de 1.000 en hipercubo latino; el error de cada cifra sale de la dispersión entre réplicas). Cada variable sigue una triangular con el caso base como valor más probable y el doble del rango del tornado (así el rango del tornado es el 75 % central); se correlacionan con una cópula gaussiana. Las distribuciones son **supuestos**, como todo lo demás: la probabilidad que sale es la de esos rangos, y por eso se repite con otra forma.
+
+| Variable | Principal (simétrica) | Asimétrica |
+|---|---:|---:|
+| Precio de venta | −20 % a +20 % | −15 % a +10 % |
+| Costo de obra | −20 % a +20 % | −5 % a +25 % |
+| Absorción | −60 % a +60 % | −50 % a +40 % |
+| Plazo de obra | −8 a +8 meses | −2 a +10 meses |
+| Tasa del crédito | −6 a +6 pp | −1 a +5 pp |
+
+Correlaciones: precio de venta y absorción, 0,5; costo de obra y plazo de obra, 0,5; precio de venta y costo de obra, 0,2; absorción y tasa del crédito, −0,3. La tasa exigida no se sortea (es la vara del desarrollador) ni el descuento ni el inicio de la preventa (los decide él).
+
+| Al precio pedido | Principal | Sin correlaciones | Asimétrica |
+|---|---:|---:|---:|
+| P(VAN < 0): el capital no llega al 20 % | 37,6 % ± 0,2 % | 38,6 % ± 0,6 % | 68,7 % ± 0,5 % |
+| VAN medio | USD 96.990 | USD 93.601 | −USD 134.018 |
+| VAN mediano | USD 115.794 | USD 98.281 | −USD 117.171 |
+| VAN del 5 % peor (valor en riesgo) | −USD 529.585 | −USD 475.086 | −USD 576.858 |
+| Precio del terreno con 50 % de confianza | USD 784.685 | USD 764.811 | USD 513.289 |
+| Precio del terreno con 80 % de confianza | USD 418.337 | USD 428.312 | USD 258.935 |
+| Precio del terreno con 90 % de confianza | USD 224.118 | USD 258.057 | USD 121.299 |
+
+- **Al precio pedido el VAN es negativo en 37,6 % de las simulaciones** (error estándar 0,2 %) y la utilidad después del IUE, en 2,2 %: el riesgo principal no es perder plata, es que el capital rinda menos que el 20 %. En el 5 % peor el VAN queda debajo de −USD 529.585 (promedio de esa cola: −USD 714.188).
+- **El VAN medio, USD 96.990, es menor que el del caso base, USD 145.598**: con las mismas chances de subir que de bajar, la absorción lenta resta más de lo que suma la rápida (en el tornado, −30 % resta USD 197.695 y +30 % suma USD 53.286). Por eso el precio con 50 % de confianza, USD 784.685, queda debajo del máximo determinista, USD 820.667.
+- **Los escenarios del README no son igual de probables.** Con estos rangos, un precio −10 % o peor tiene 12,5 % de probabilidad; una obra +15 % o peor, 3,1 %; las cuatro juntas, 0,03 %. Pero ninguno es el peor caso: el 24 % de las simulaciones da un VAN menor que el del escenario de precio, porque varias variables se mueven un poco a la vez.
+- **Las correlaciones casi no mueven la probabilidad** (37,6 % con ellas, 38,6 % sin ellas), **pero sí la cola**: con 90 % de confianza se pagaría USD 224.118 con correlaciones y USD 258.057 sin ellas. **La forma pesa más**: con los rangos asimétricos la probabilidad de no llegar sube a 68,7 % y el precio con 50 % de confianza baja a USD 513.289, debajo del pedido. Saber cuál de las dos se parece al mercado vale más que afinar la simulación.
+- **La caja.** El capital propio que llega a estar puesto a la vez tiene mediana USD 1.200.872 y en el 5 % de las simulaciones pasa de USD 1.895.585 (caso base: USD 1.190.598). En 15,0 % de las simulaciones la cobertura con ventas firmadas baja de 1 en algún mes: lo firmado no alcanza para repagar el crédito y el resto depende de seguir vendiendo.
+
+**Sensibilidad global (índices de Sobol).** Qué parte de la varianza del VAN explica cada variable, con las cinco moviéndose a la vez (8 bloques de 256 puntos en el diseño de Saltelli: 14.336 evaluaciones; sin correlaciones, que Sobol necesita variables independientes):
+
+| Variable | Sola (primer orden) | Total (con interacciones) | Puesto en el tornado |
+|---|---:|---:|---:|
+| Precio de venta | 50,4 % ± 1,8 % | 52,0 % ± 1,5 % | 1.º |
+| Costo de obra | 24,3 % ± 1,2 % | 25,5 % ± 0,5 % | 2.º |
+| Absorción | 17,5 % ± 1,1 % | 17,7 % ± 0,5 % | 4.º |
+| Plazo de obra | 1,5 % ± 0,5 % | 2,4 % ± 0,1 % | 5.º |
+| Tasa del crédito | 0,5 % ± 0,4 % | 0,5 % ± 0,0 % | 8.º |
+
+Las interacciones suman 4,0 % de la varianza: mover una variable a la vez, como el tornado y los quiebres, no esconde efectos combinados grandes, y el tornado ordena estas cinco variables igual que Sobol. Lo que agrega Sobol es el peso de cada una con su probabilidad: el precio de venta explica 52 % y el costo de obra, 26 %. Sobol también depende de los rangos que se le dan a cada variable: no reemplaza a los quiebres, que no dependen de ninguno.
+<!-- cifras-riesgo:fin -->
+
+![Distribución del VAN del capital y escenarios deterministas](docs/img/riesgo_van.png)
+
+![Abanico de la caja acumulada del capital propio](docs/img/abanico_caja.png)
+
+![Índices de Sobol del VAN contra el puesto en el tornado](docs/img/sobol.png)
+
+## Mapa de decisión, crédito y cascada
+
+<!-- cifras-decision:inicio -->
+**Mapa de decisión.** El precio máximo del terreno en una grilla de 29 × 33 combinaciones de precio de venta (−20 % a +15 %) y costo de obra (−10 % a +30 %). La frontera (VAN = 0 al precio pedido) se resuelve por bisección para cada costo: con el costo del caso base cruza en −4,9 % de precio (el quiebre del precio) y es casi una recta de pendiente 0,68: **cada punto que se pasa la obra pide 0,68 puntos más de precio de venta** para que el lote siga valiendo lo que pide el vendedor. Los quiebres de una variable a la vez son los dos cortes de esta línea con los ejes.
+
+**Estructura de capital.** El crédito del caso (50 % de la obra) sube el precio máximo mientras su tasa sea menor que **23,3 %** (con la misma tasa exigida al capital con y sin deuda; los intereses se descuentan del IUE). A 10 %, cada 10 puntos de crédito suman unos USD 30 mil al precio del lote. Más crédito también baja la probabilidad de no llegar a la tasa exigida, pero deja menos capital para absorber la cola mala:
+
+| Crédito (% de la obra) | VAN medio | P(VAN < 0) | VAN del 5 % peor | Capital mediano puesto | Cola / capital |
+|---:|---:|---:|---:|---:|---:|
+| 0 % | −USD 35.407 | 52,1 % | −USD 695.650 | USD 2.543.655 | 27 % |
+| 25 % | USD 27.954 | 44,8 % | −USD 624.932 | USD 1.833.015 | 34 % |
+| 50 % | USD 91.384 | 38,0 % | −USD 555.844 | USD 1.210.841 | 46 % |
+| 75 % | USD 157.441 | 31,3 % | −USD 481.490 | USD 867.243 | 56 % |
+
+De 0 % a 75 % de crédito, el VAN del 5 % peor mejora de −USD 695.650 a −USD 481.490, pero el capital puesto baja más rápido, de USD 2.543.655 a USD 867.243: esa cola pasa de 27 % a 56 % del capital. Por eso un socio le exige más al capital apalancado, y por eso cuánto crédito tomar es una decisión sobre el riesgo, no solo sobre la tasa. El tope que acepte el banco es un dato a pedirle.
+
+**Cascada del precio máximo**, en USD de hoy a la tasa exigida, con el terreno a ese precio (suma exacta):
+
+| Tramo | Valor presente |
+|---|---:|
+| Ventas (sin descontar) | USD 6.143.500 |
+| Cobrarlas con el tiempo | −USD 2.070.268 |
+| Obra | −USD 2.477.533 |
+| Proyecto y permisos | −USD 186.143 |
+| Comisiones y marketing | −USD 246.513 |
+| Gastos generales | −USD 188.580 |
+| IT | −USD 122.197 |
+| Crédito constructor (neto) | USD 102.888 |
+| IUE | −USD 134.488 |
+| **Precio máximo del terreno** | **USD 820.667** |
+<!-- cifras-decision:fin -->
+
+![Mapa de decisión: precio de venta × costo de obra](docs/img/mapa_decision.png)
+
+![Precio máximo según el crédito y su tasa, y la cola mala sobre el capital](docs/img/estructura_capital.png)
+
+![De las ventas al precio máximo del terreno](docs/img/cascada.png)
+
 ## Límites
 
 - **Todas las cifras son supuestos.** Muestran el orden de magnitud del método, no el mercado de
@@ -318,6 +475,14 @@ El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta
 - **Una variable a la vez** en los quiebres y el tornado; la combinación está solo en el escenario
   pesimista. El tornado depende además del rango que se le da a cada variable (el precio y el
   costo se mueven el mismo ±10 %); los quiebres, no.
+- **Las distribuciones del Monte Carlo son supuestos.** La probabilidad que sale es la de esos
+  rangos y correlaciones, no la del mercado: con rangos asimétricos cambia mucho (ver
+  [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)). Lo que sí no depende de ellas es el orden de
+  lo que importa (precio, costo, absorción) y la forma del abanico de caja. La tasa exigida es fija
+  (no se le suma una prima por riesgo según el apalancamiento) y el descuento y el inicio de la
+  preventa no se sortean.
+- **Sobol supone variables independientes** y, como el tornado, depende de los rangos: sirve para
+  ordenar y para medir las interacciones, no reemplaza a los quiebres.
 - **La TIR puede no ser única** cuando el flujo cambia de signo más de una vez (el IUE al cierre
   deja negativo el último mes). En el caso base y en los cuatro escenarios simples el VAN baja con
   la tasa entre −50 % y +60 % anual (lo prueba `tests/test_flujos.py`) y la TIR es una sola; con
@@ -349,8 +514,8 @@ git clone https://github.com/nicolas-miranda-b/factibilidad-inmobiliaria
 cd factibilidad-inmobiliaria
 python3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-make reproducir   # build + report + export-web, unos 10 segundos
-make check        # ruff, formato, mypy estricto y pytest (unos 40 s: evalúa la planilla de Excel)
+make reproducir   # build + report + export-web, menos de un minuto (el riesgo, unos 8 s por comando)
+make check        # ruff, formato, mypy estricto y pytest (alrededor de un minuto: evalúa la planilla)
 ```
 
 En Windows, sin `make`: `.venv\Scripts\pip install -e ".[dev]"` y después
@@ -359,11 +524,15 @@ check` son `ruff check src tests`, `ruff format --check src tests`, `mypy` y `py
 
 | Comando | Qué escribe |
 |---|---|
-| `python -m inmobiliario build` | En `outputs/`: `flujos_mensuales.csv`, `escenarios.csv`, `quiebres.csv`, `tornado.csv`, `linea_base.csv`, `curva_tasa.csv`, `resumen.json` y `evaluacion.xlsx` (la planilla con fórmulas) |
+| `python -m inmobiliario build` | En `outputs/`: `flujos_mensuales.csv`, `escenarios.csv`, `quiebres.csv`, `tornado.csv`, `linea_base.csv`, `curva_tasa.csv`, `riesgo.csv`, `riesgo_escenarios.csv`, `abanico_caja.csv`, `sobol.csv`, `mapa_decision.csv`, `frontera.csv`, `estructura_capital.csv`, `riesgo_credito.csv`, `cascada.csv`, `resumen.json` y `evaluacion.xlsx` (la planilla con fórmulas) |
 | `python -m inmobiliario report` | `docs/img/*.png`, `outputs/reporte.md` y los bloques de cifras de este README |
 | `python -m inmobiliario export-web` | `outputs/web/inmobiliario.json` para la página, y comprueba su forma |
+| `python -m inmobiliario riesgo --replicas 50` | Nada: repite el Monte Carlo con 50.000 simulaciones (o las que se pidan) e imprime las cifras con su error, para ver si las del README ya convergieron |
 
-Todo es determinista (no hay azar): dos corridas seguidas dan archivos idénticos, la planilla
+Todo es determinista: el Monte Carlo y los índices de Sobol sortean con semilla fija
+(`random.Random`, cuyo `random()` es el mismo en cualquier sistema) y lo sorteado se redondea a seis
+decimales antes de entrar al modelo, así una diferencia en el último bit de una función matemática
+entre sistemas no cambia ninguna corrida. Dos corridas seguidas dan archivos idénticos, la planilla
 incluida. En Windows salen las mismas salidas y el mismo README (el repo fija el fin de línea LF en
 `.gitattributes`); solo las figuras PNG cambian algunos bytes según el sistema. Para cambiar un supuesto, se edita `src/inmobiliario/config.py` y se corre
 `make reproducir`: las cifras, las frases y las figuras del README se regeneran.
@@ -381,7 +550,8 @@ portar a TypeScript dos funciones de [`src/inmobiliario/flujos.py`](src/inmobili
 - `precio_maximo_terreno(parametros)`: la fórmula cerrada, la comprobación y la bisección de
   respaldo ([`docs/metodo.md`](docs/metodo.md) §3).
 
-Todo lo demás (escenarios, quiebres, tornado, línea base) viene calculado en
+Todo lo demás (escenarios, quiebres, tornado, línea base, riesgo, Sobol, mapa, crédito y cascada)
+viene calculado en
 `outputs/web/inmobiliario.json`. Montos en USD; meses desde la compra del lote; tasas anuales en
 fracción (0.2 = 20 %); los flujos con signo (+ entra, − sale).
 
@@ -476,6 +646,65 @@ casos_prueba: [{                       # 6 casos para comprobar el port
   },
   tolerancias: { usd: 0.01, tir: 1e-8 }
 }]
+
+# Claves nuevas (diciembre de 2026): las de arriba no cambiaron. Montos en USD enteros; probabilidades
+# y fracciones con 4 decimales. Todo al precio pedido del terreno y a la tasa exigida.
+
+riesgo: {                              # Monte Carlo (§ Riesgo)
+  simulaciones, replicas, semilla: entero,
+  variables: [{ clave, nombre: texto, relativo, entera: booleano,
+                minimo, maximo,                      # triangular principal: cambio contra el caso base
+                minimo_asimetrica, maximo_asimetrica: número }],   # la de la variante asimétrica
+  correlaciones: [{ a, b: clave, r: número }],
+  prob_van_negativo, error_prob_van_negativo: número,  # P(VAN < 0) y su error estándar
+  van_medio, error_van_medio: número,
+  cuantiles_van: { p05, p10, p25, p50, p75, p90, p95: número },
+  confianza: [{ confianza, precio: número }],  # precio del terreno con P(VAN ≥ 0) = confianza
+  prob_perdida: número,                # P(utilidad después del IUE < 0): perder plata
+  valor_en_riesgo, cola: número,       # VAN del 5 % peor y su promedio
+  prob_cobertura_baja: número,         # P(cobertura mínima con ventas firmadas < 1)
+  exposicion: { p05 … p95 },           # capital propio máximo puesto a la vez
+  histograma: { desde, ancho: número, cuentas: [entero] },   # barras del VAN
+  percentiles_precio_maximo: [número × 101],   # P(VAN ≥ 0 | terreno a X) = fracción por encima de X
+  escenarios: [{ clave, van, percentil, probabilidad: número, exacta: booleano }],
+  variantes: { sin_correlaciones, asimetrica: { prob_van_negativo, error_prob_van_negativo, van_medio,
+                                                cuantiles_van, confianza } },
+  abanico: { meses: [entero], p05, p25, p50, p75, p95, base: [número] },   # caja acumulada del capital
+  muestra: { variables: [clave], cambios: [[número]], van, precio_maximo: [número] }   # 400 corridas
+}
+
+sensibilidad_global: [{                # índices de Sobol del VAN, del mayor total al menor
+  variable, nombre: texto, primer_orden, error_primer_orden, total, error_total: número,
+  puesto_tornado: entero               # su puesto en el tornado, para comparar
+}]
+
+mapa_decision: {                       # precio de venta × costo de obra, en cambios contra el caso base
+  precios, costos: [número], precio_pedido: número,
+  precio_maximo, van: [[número]],      # [fila de costo][columna de precio]
+  frontera: [{ costo, precio: número | null }]   # cambio de precio con VAN = 0 para cada costo
+}
+
+estructura_capital: {
+  tasas, creditos: [número],           # tasa del crédito y crédito como fracción de la obra
+  precio_maximo, van, exposicion: [[número]],    # [tasa][crédito]
+  tasa_indiferencia: número | null,    # tasa con la que el crédito del caso no cambia el precio máximo
+  riesgo: [{ credito_pct, corridas, van_medio, prob_van_negativo, valor_en_riesgo, exposicion_mediana }]
+}
+
+cascada: [{ clave, nombre: texto, valor: número }]   # suman el precio máximo del terreno
+
+# Clave nueva (diciembre de 2026, la recomendación en tres escalones): las de arriba no cambiaron.
+
+veredicto: {
+  conviene_caso_base: booleano,        # VAN del capital ≥ 0 al precio pedido con los supuestos del caso base
+  confianza_exigida: número,           # 0.8: la confianza con la que se lee la recomendación
+  escalones: [{                        # en orden: equilibrio, pedido, confianza
+    clave: "equilibrio" | "pedido" | "confianza",   # precio máximo del caso base, el que pide el vendedor
+                                                    # y el que deja P(VAN ≥ 0) = confianza_exigida
+    precio: número,                    # USD entero
+    prob, prob_asimetrica: número      # P(VAN ≥ 0) pagando ese precio, con los rangos principales y asimétricos
+  }]
+}
 ```
 
 Los valores de `base` y de los análisis están redondeados (USD a centavos, fracciones a 6
@@ -492,16 +721,20 @@ src/inmobiliario/
   config.py       supuestos con nombre: proyecto, tipologías, escenarios, variables y regla
   flujos.py       el modelo: flujos(parametros) y precio_maximo_terreno (lo que se porta a TypeScript)
   sensibilidad.py escenarios adversos, quiebres y tornado
+  riesgo.py       Monte Carlo: hipercubo latino, cópula gaussiana, triangulares y resúmenes
+  sobol.py        índices de Sobol (Saltelli y Jansen) con su error por bloques
+  decision.py     mapa precio × costo y su frontera, estructura de capital y cascada
   linea_base.py   la regla de la incidencia del terreno y la cadena tiempo, absorción, deuda
   analisis.py     el cálculo completo, en orden
   validacion.py   dos casos chicos resueltos a mano
   planilla.py     outputs/evaluacion.xlsx con fórmulas de Excel
   salidas.py      archivos de outputs/
   reporte.py      figuras, reporte y bloques del README
+  reporte_riesgo.py las figuras y los bloques del riesgo y de la decisión
   web.py          JSON para la página y casos de prueba del port
   formato.py      cifras en español
   cli.py          python -m inmobiliario
-tests/            pytest (unos 40 segundos: evalúa la planilla de Excel en cuatro casos)
+tests/            pytest (alrededor de un minuto: evalúa la planilla de Excel en cuatro casos)
 docs/             método y figuras
 outputs/          resultados de make reproducir
 ```

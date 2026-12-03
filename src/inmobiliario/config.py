@@ -219,6 +219,105 @@ VARIABLES: tuple[Variable, ...] = (
 
 
 @dataclass(frozen=True)
+class Incierta:
+    """Una variable incierta de la simulación, con distribución triangular.
+
+    El valor más probable es el del caso base. ``minimo`` y ``maximo`` son el cambio contra ese valor,
+    en fracción si ``relativo`` y en la unidad de la variable si no. Lo sorteado se redondea a
+    ``DECIMALES_SORTEO`` (a meses enteros si ``entera``) antes de entrar al modelo.
+    """
+
+    clave: str  # el campo de Parametros
+    nombre: str
+    minimo: float
+    maximo: float
+    relativo: bool
+    entera: bool = False
+
+
+# Cuántas veces el rango del tornado mide el medio ancho de cada triangular. Con 2, el rango del tornado
+# (precio y costo ±10 %, absorción ±30 %, plazo ±4 meses, tasa ±3 pp) es el intervalo central del 75 %.
+AMPLITUD_SIMULACION = 2.0
+CLAVES_INCIERTAS = ("precio_m2", "costo_obra_m2", "absorcion", "meses_obra", "tasa_credito")
+# Distribución principal, **simétrica**: no supone que las cosas salgan peor que el caso base más seguido
+# que mejor. Sale de los rangos que ya usa el tornado, sin cifras nuevas. Supuesto a confirmar con el mercado.
+INCIERTAS: tuple[Incierta, ...] = tuple(
+    Incierta(v.clave, v.nombre, -AMPLITUD_SIMULACION * v.rango, AMPLITUD_SIMULACION * v.rango, v.relativo, v.entera)
+    for clave in CLAVES_INCIERTAS
+    for v in VARIABLES
+    if v.clave == clave
+)
+# Distribución alternativa, **asimétrica**: una estimación de tres puntos como la que daría quien ya hizo
+# obras (el precio y el ritmo de ventas tienen más para perder que para ganar; la obra se pasa de costo y
+# de plazo más de lo que ahorra). Sirve para ver cuánto cambia la respuesta con la forma de la
+# incertidumbre. También son supuestos.
+INCIERTAS_ASIMETRICAS: tuple[Incierta, ...] = (
+    Incierta("precio_m2", "Precio de venta", -0.15, 0.10, True),
+    Incierta("costo_obra_m2", "Costo de obra", -0.05, 0.25, True),
+    Incierta("absorcion", "Absorción", -0.50, 0.40, True),
+    Incierta("meses_obra", "Plazo de obra", -2.0, 10.0, False, entera=True),
+    Incierta("tasa_credito", "Tasa del crédito", -0.01, 0.05, False),
+)
+# Correlaciones entre las variables (las de la cópula gaussiana, sobre las normales de cada una). Las
+# que no están valen 0. Supuestos: un mercado fuerte vende más caro y más rápido; la obra que se atrasa
+# también cuesta más; la inflación de materiales acompaña en parte a los precios; con crédito caro se
+# vende más lento.
+CORRELACIONES: tuple[tuple[str, str, float], ...] = (
+    ("precio_m2", "absorcion", 0.5),
+    ("costo_obra_m2", "meses_obra", 0.5),
+    ("precio_m2", "costo_obra_m2", 0.2),
+    ("absorcion", "tasa_credito", -0.3),
+)
+DECIMALES_SORTEO = 6
+
+
+@dataclass(frozen=True)
+class SupuestosRiesgo:
+    """La simulación de Monte Carlo, la sensibilidad global, el mapa de decisión y la estructura de capital."""
+
+    inciertas: tuple[Incierta, ...] = INCIERTAS
+    inciertas_asimetricas: tuple[Incierta, ...] = INCIERTAS_ASIMETRICAS
+    correlaciones: tuple[tuple[str, str, float], ...] = CORRELACIONES
+    semilla: int = 2026
+    # Monte Carlo: `replicas` hipercubos latinos independientes de `por_replica` corridas cada uno. El
+    # error de cada cifra sale de la dispersión entre réplicas. Las dos variantes (sin correlaciones y
+    # asimétrica) usan `replicas_variantes`.
+    replicas: int = 10
+    replicas_variantes: int = 5
+    por_replica: int = 1_000
+    confianzas: tuple[float, ...] = (0.5, 0.6, 0.7, 0.8, 0.9, 0.95)  # para el precio del terreno
+    ancho_histograma: float = 50_000.0  # USD por barra del histograma del VAN
+    muestra_web: int = 400  # corridas que van al JSON para que la página las recalcule
+    # Sensibilidad global (índices de Sobol): `sobol_bloques` bloques de `sobol_por_bloque` puntos base;
+    # el modelo se evalúa (variables + 2) veces por punto.
+    sobol_bloques: int = 8
+    sobol_por_bloque: int = 256
+    # Mapa de decisión: precio de venta × costo de obra, en cambios contra el caso base.
+    mapa_precio: tuple[float, ...] = tuple(round(-0.20 + 0.0125 * k, 4) for k in range(29))  # −20 % a +15 %
+    mapa_costo: tuple[float, ...] = tuple(round(-0.10 + 0.0125 * k, 4) for k in range(33))  # −10 % a +30 %
+    # Estructura de capital: cuánto crédito (fracción del costo de obra) y a qué tasa.
+    capital_credito: tuple[float, ...] = tuple(round(0.05 * k, 2) for k in range(17))  # 0 % a 80 %
+    capital_tasas: tuple[float, ...] = (0.06, 0.10, 0.14, 0.18, 0.22)
+    capital_riesgo: tuple[float, ...] = (0.0, 0.25, 0.50, 0.75)  # niveles de crédito que se simulan
+    capital_corridas: int = 2_500  # de las corridas del Monte Carlo, cuántas se repiten con cada nivel
+
+    @property
+    def simulaciones(self) -> int:
+        return self.replicas * self.por_replica
+
+    def __post_init__(self) -> None:
+        if min(self.replicas, self.replicas_variantes, self.por_replica, self.sobol_bloques) < 2:
+            raise ValueError("hacen falta al menos dos réplicas y dos bloques para medir el error")
+        claves = [v.clave for v in self.inciertas]
+        if any(a not in claves or b not in claves or not -1 < r < 1 for a, b, r in self.correlaciones):
+            raise ValueError("cada correlación es entre dos variables inciertas y está entre −1 y 1")
+        if [v.clave for v in self.inciertas_asimetricas] != claves:
+            raise ValueError("las dos distribuciones tienen las mismas variables, en el mismo orden")
+        if any(not v.minimo < 0 < v.maximo for v in (*self.inciertas, *self.inciertas_asimetricas)):
+            raise ValueError("el caso base es el valor más probable: mínimo < 0 < máximo")
+
+
+@dataclass(frozen=True)
 class SupuestosAnalisis:
     """Cómo se hace el análisis alrededor del modelo (no cambian los flujos del caso base)."""
 
@@ -229,6 +328,7 @@ class SupuestosAnalisis:
     escenarios: tuple[Escenario, ...] = ESCENARIOS
     variables: tuple[Variable, ...] = VARIABLES
     pasos_quiebre: int = 60  # tramos en que se recorre cada variable continua antes de la bisección
+    riesgo: SupuestosRiesgo = field(default_factory=SupuestosRiesgo)
 
     def __post_init__(self) -> None:
         if not 0 < self.incidencia_regla < 1:

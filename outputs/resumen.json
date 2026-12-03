@@ -80,5 +80,22 @@
     "van_con_la_regla": -86042.66,
     "tir_capital_con_la_regla": 0.166782,
     "mes_cobro_medio": 22.25
+  },
+  "riesgo": {
+    "simulaciones": 10000,
+    "prob_van_negativo": 0.3765,
+    "error_prob_van_negativo": 0.001688,
+    "prob_perdida": 0.0216,
+    "van_medio": 96989.91,
+    "valor_en_riesgo_5": -529584.58,
+    "precio_terreno_confianza": {
+      "50": 784685.29,
+      "60": 680004.5,
+      "70": 559175.8,
+      "80": 418336.68,
+      "90": 224118.03,
+      "95": 52952.86
+    },
+    "tasa_credito_indiferencia": 0.232843
   }
 }
