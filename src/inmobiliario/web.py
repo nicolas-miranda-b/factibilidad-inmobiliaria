@@ -12,7 +12,9 @@ el VAN, las TIR y el precio máximo del terreno con un port a TypeScript de
 * ``casos_prueba``: 6 combinaciones de parámetros con lo que tiene que dar el port;
 * ``riesgo``, ``sensibilidad_global``, ``mapa_decision``, ``estructura_capital`` y ``cascada``: el
   Monte Carlo, los índices de Sobol, la grilla precio × costo con su frontera, el precio máximo según
-  el crédito y la cascada del precio máximo (claves nuevas: las de antes no cambian).
+  el crédito y la cascada del precio máximo (claves nuevas: las de antes no cambian);
+* ``veredicto``: la recomendación en tres escalones (equilibrio del caso base, precio pedido y precio
+  con la confianza exigida), cada uno con su probabilidad de llegar a la tasa exigida (clave nueva).
 
 La forma exacta está en el README («Para el desarrollador de la página»).
 """
@@ -56,6 +58,7 @@ CLAVES = (
     "mapa_decision",
     "estructura_capital",
     "cascada",
+    "veredicto",
 )
 # Hasta dónde tiene que coincidir el port con Python en los casos de prueba.
 TOLERANCIAS = {"usd": 0.01, "tir": 1e-8}
@@ -262,6 +265,23 @@ def capital_json(res: Resultado) -> dict[str, Any]:
     }
 
 
+def veredicto_json(res: Resultado) -> dict[str, Any]:
+    v = res.veredicto
+    return {
+        "conviene_caso_base": v.conviene_caso_base,
+        "confianza_exigida": v.confianza_exigida,
+        "escalones": [
+            {
+                "clave": e.clave,
+                "precio": _usd(e.precio),
+                "prob": round(e.prob, 4),
+                "prob_asimetrica": round(e.prob_asimetrica, 4),
+            }
+            for e in v.escalones
+        ],
+    }
+
+
 def inmobiliario_json(res: Resultado) -> dict[str, Any]:
     p, a, f, lb = res.caso.parametros, res.caso.analisis, res.base, res.linea_base
     base = {
@@ -400,6 +420,7 @@ def inmobiliario_json(res: Resultado) -> dict[str, Any]:
         "mapa_decision": mapa_json(res),
         "estructura_capital": capital_json(res),
         "cascada": [{"clave": x.clave, "nombre": x.nombre, "valor": round(x.valor, 2)} for x in res.cascada],
+        "veredicto": veredicto_json(res),
     }
 
 

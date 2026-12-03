@@ -8,9 +8,19 @@ from pathlib import Path
 
 import pytest
 
-from inmobiliario.analisis import Resultado
+from inmobiliario.analisis import CONFIANZA_EXIGIDA, Resultado
 from inmobiliario.cli import main
-from inmobiliario.reporte import BLOQUES, FIGURAS, actualizar_readme, bloques, marcas
+from inmobiliario.formato import pct, usd, usd_redondo
+from inmobiliario.reporte import (
+    BLOQUES,
+    FIGURAS,
+    actualizar_readme,
+    bloque_ingles,
+    bloque_recomendacion,
+    bloques,
+    marcas,
+)
+from inmobiliario.reporte_riesgo import bloque_titular
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -58,7 +68,8 @@ def test_report_escribe_figuras_y_bloques(tmp_path: Path) -> None:
         assert (tmp_path / "img" / nombre).read_bytes()[:4] == b"\x89PNG", nombre
     texto = readme.read_text(encoding="utf-8")
     assert "viejo" not in texto
-    assert "Pagar como máximo" in texto
+    assert "Cuánto pagar, en tres escalones" in texto
+    assert "Cuánto creerle" in texto
     assert "Qué lo haría rechazar" in texto
     reporte = (tmp_path / "reporte.md").read_text(encoding="utf-8")
     assert "## Sensibilidad" in reporte
@@ -93,6 +104,63 @@ def test_el_readme_versionado_tiene_las_cifras_de_esta_corrida(resultado: Result
     for nombre, contenido in bloques(resultado).items():
         inicio, fin = marcas(nombre)
         assert f"{inicio}\n{contenido}\n{fin}" in readme, nombre
+
+
+def test_la_recomendacion_es_coherente_con_el_riesgo(resultado: Resultado) -> None:
+    """El texto dice el equilibrio, la probabilidad al precio pedido y el precio de la confianza exigida."""
+    v, r = resultado.veredicto, resultado.riesgo
+    eq, ped, conf = (v.escalon(k) for k in ("equilibrio", "pedido", "confianza"))
+    # Los tres escalones salen de las cifras del modelo y del Monte Carlo.
+    assert eq.precio == resultado.precio_maximo.precio
+    assert ped.precio == resultado.caso.parametros.precio_terreno
+    assert conf.precio == next(x for c, x in r.confianza if abs(c - CONFIANZA_EXIGIDA) < 1e-9)
+    assert ped.prob == pytest.approx(1 - r.prob_van_negativo)
+    assert conf.prob == pytest.approx(CONFIANZA_EXIGIDA, abs=1.5 / r.n)
+    assert ped.prob_asimetrica == pytest.approx(1 - r.asimetrica.prob_van_negativo)
+    # Más se paga, menos confianza: el orden que la recomendación cuenta.
+    assert conf.precio < ped.precio < eq.precio
+    assert conf.prob > ped.prob > eq.prob
+    assert v.conviene_caso_base == resultado.conviene
+
+    texto = bloque_recomendacion(resultado)
+    for frase in (
+        f"{usd_redondo(eq.precio)} es el precio de equilibrio del caso base",
+        f"en {pct(eq.prob, 0)} de las simulaciones",
+        f"{usd(ped.precio)}, conviene en el caso base",
+        f"en {pct(ped.prob, 0)} de las simulaciones",
+        f"en {pct(ped.prob_asimetrica, 0)}",
+        f"Quien exija {pct(CONFIANZA_EXIGIDA, 0)} de confianza no debería pagar más de unos {usd_redondo(conf.precio)}",
+        usd(conf.precio),
+        "**Qué hacer.** Negociar a la baja",
+        "**Cuánto creerle.**",
+    ):
+        assert frase in texto, frase
+    # «Conviene» siempre con su calificación: ya no hay un «pagar como máximo» ni un «conviene» a secas.
+    assert "Pagar como máximo" not in texto
+    assert f"{usd(ped.precio)}, conviene.**" not in texto
+    # Las dos palancas son las de Sobol, con su peso.
+    for g in resultado.sensibilidad_global[:2]:
+        assert f"{pct(g.indice.total, 0)}" in texto
+
+    titular = bloque_titular(resultado)
+    assert "**Veredicto: al precio pedido conviene en el caso base, no con 80 % de confianza**" in titular
+    for cifra in (usd(eq.precio), pct(eq.prob, 0), usd(ped.precio), pct(ped.prob, 0), usd(conf.precio)):
+        assert cifra in titular, cifra
+
+    ingles = bloque_ingles(resultado)
+    assert "pay at most" not in ingles
+    assert "base-case break-even price" in ingles
+    assert f"meets the hurdle in {ped.prob * 100:.0f} % of the draws" in ingles
+    assert f"{ped.prob_asimetrica * 100:.0f} % if the ranges are skewed" in ingles
+    assert f"pay no more than about USD {round(conf.precio / 10_000) * 10_000:,.0f}" in ingles
+
+
+def test_el_recorrido_manda_a_cuanto_creerle() -> None:
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    recorrido = readme.split("## Recorrido de 3 minutos", 1)[1].split("\n## ", 1)[0]
+    primero = recorrido.split("\n2. ", 1)[0]
+    assert "Cuánto creerle" in primero
+    assert "tres escalones" in primero
 
 
 def test_export_web(tmp_path: Path) -> None:

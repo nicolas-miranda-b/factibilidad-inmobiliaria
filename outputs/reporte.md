@@ -4,19 +4,34 @@
 
 Generado por `python -m inmobiliario report`. Se regenera igual con `make reproducir`.
 
+## En una tabla
+
+| | |
+|---|---:|
+| **Veredicto: al precio pedido conviene en el caso base, no con 80 % de confianza** (probabilidad de llegar a la tasa exigida pagando cada precio, 10.000 simulaciones) | equilibrio USD 820.667: 46 % · pedido USD 650.000: 62 % (31 % con rangos asimétricos) · **USD 418.337: 80 %** |
+| **Precio máximo del lote en el caso base** (VAN del capital = 0 a 20 %) | **USD 820.667** |
+| Al precio pedido (USD 650.000): VAN y TIR del capital en el caso base | USD 145.598 · 26,8 % |
+| Lo que más pesa en el VAN (índices de Sobol) | precio de venta 52 %, costo de obra 26 % |
+| Quiebres más cercanos (una variable a la vez) | precio de venta −4,9 % · costo de obra +7,2 % |
+| La regla del 15 % de las ventas | paga USD 100.858 de más |
+
 ## Recomendación
 
 Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas anuales. **Todas las cifras son supuestos** (proyecto, precios, costos, crédito e impuestos), a confirmar con el mercado: no son datos de ningún cliente ni de ninguna empresa.
 
-**Pagar como máximo unos USD 820 mil por el lote** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual: el VAN del capital da 0. Es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, el máximo queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
+**Cuánto pagar, en tres escalones.** Cada probabilidad es la fracción de las 10.000 simulaciones ([Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) en que el capital llega a la tasa exigida de 20 % pagando ese precio por el lote.
 
-**Al precio que pide el vendedor, USD 650.000, conviene.** El VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el máximo sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %).
+1. **USD 820 mil es el precio de equilibrio del caso base, no un precio para ofertar** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Si todo sale como en el caso base, con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual (el VAN del capital da 0); pagándolo, llega a la tasa exigida en 46 % de las simulaciones.
+2. **Al precio que pide el vendedor, USD 650.000, conviene en el caso base** (VAN del capital USD 145.598), y el capital llega a la tasa exigida en 62 % de las simulaciones; con rangos asimétricos (más para perder que para ganar), en 31 %: con esa forma lo más probable es no llegar (el precio con 50 % de confianza baja a USD 513.289, debajo del pedido).
+3. **Quien exija 80 % de confianza no debería pagar más de unos USD 420 mil** (USD 418.337 con estos supuestos; con rangos asimétricos, USD 260 mil).
+
+**Qué hacer.** Negociar a la baja: al precio pedido la confianza es 62 % y llega a 80 % recién en USD 420 mil. O, antes de firmar, cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora), que explican 52 % y 26 % de la varianza del VAN (índices de Sobol). La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 100.858 más que el equilibrio del modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
+
+**El caso base.** Al precio pedido, el VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura hasta el equilibrio es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el equilibrio sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %). El equilibrio es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
 
 **Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si el precio de venta baja 4,9 % (a USD 1.336 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 7,2 % más (USD 515 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). 3 de los 4 escenarios adversos, solos, lo hacen rechazar (todos menos el de tasa del crédito +3 pp); con los cuatro juntos el precio máximo es −USD 145.523 (ni regalado alcanza la tasa exigida).
 
-**Antes de firmar, conviene cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora).** La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 100.858 más que el modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
-
-**Cuánto creerle.** Con las cinco variables de mercado moviéndose a la vez (10.000 simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)), al precio pedido el capital llega a la tasa exigida en 62 % de los casos y pierde plata en 2 %. El precio máximo de arriba deja el VAN en cero en el caso base, no con seguridad: pagándolo, el capital llega a la tasa exigida en 46 % de las simulaciones. Comprar con 80 % de confianza de llegar al 20 % pide pagar como máximo USD 420 mil. Con rangos asimétricos (más para perder que para ganar), la probabilidad al precio pedido baja a 31 %.
+**Cuánto creerle.** Las probabilidades de los escalones salen de mover a la vez las cinco variables de mercado (10.000 simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) con rangos que también son supuestos. Al precio pedido el capital pierde plata en 2 % de los casos: el riesgo principal no es perder, es rendir menos que el 20 %. Las correlaciones casi no cambian la probabilidad al precio pedido (62 % con ellas, 61 % sin ellas); la forma de los rangos pesa más (31 % con los asimétricos). Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres de «Qué lo haría rechazar», en cambio, no dependen de ningún rango.
 
 |  | Al precio pedido (USD 650.000) | Al precio máximo (USD 820.667) |
 |---|---:|---:|

@@ -17,7 +17,6 @@ sus funciones, así no hay ciclo).
 
 from __future__ import annotations
 
-import bisect
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -47,6 +46,7 @@ from inmobiliario.reporte import (
     _miles_usd,
     _pct_limpio,
 )
+from inmobiliario.riesgo import prob_conviene
 
 FIGURAS_RIESGO = (
     "riesgo_van.png",
@@ -78,11 +78,6 @@ def _encabezado(figura: Figure, titulo: str, subtitulo: str) -> None:
 
 def _pct_eje(valor: float, _: object = None) -> str:
     return f"{valor:.0f} %".replace("-", "−")
-
-
-def prob_conviene(ordenados: Sequence[float], precio: float) -> float:
-    """Fracción de corridas cuyo precio máximo alcanza ``precio`` (P(VAN ≥ 0) pagando eso)."""
-    return 1 - bisect.bisect_left(ordenados, precio) / len(ordenados)
 
 
 # --------------------------------------------------------------------------- #
@@ -650,19 +645,21 @@ def _confianza(c: Sequence[tuple[float, float]], nivel: float) -> float:
 
 
 def frase_riesgo(res: Resultado) -> str:
-    """La frase del riesgo para la recomendación del README."""
-    r, p = res.riesgo, res.caso.parametros
-    pedido = prob_conviene(r.precio_maximo.ordenados, p.precio_terreno)
+    """«Cuánto creerle»: de dónde salen las probabilidades de la recomendación y qué tan firmes son."""
+    r, p, v = res.riesgo, res.caso.parametros, res.veredicto
+    ped = v.escalon("pedido")
+    sin_correlaciones = prob_conviene(r.independiente.precio_maximo.ordenados, p.precio_terreno)
+    correlaciones = "casi no cambian" if abs(sin_correlaciones - ped.prob) < 0.03 else "cambian"
+    forma = "más" if abs(ped.prob_asimetrica - ped.prob) > abs(sin_correlaciones - ped.prob) else "menos"
     return (
-        f"**Cuánto creerle.** Con las cinco variables de mercado moviéndose a la vez ({miles(r.n)} simulaciones, "
-        + f"[Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)), al precio pedido el capital llega a la tasa exigida "
-        f"en {pct(pedido, 0)} de los casos y pierde plata en {pct(r.prob_perdida, 0)}. El precio máximo de arriba "
-        "deja el VAN en cero en el caso base, no con seguridad: pagándolo, el capital llega a la tasa exigida en "
-        f"{pct(prob_conviene(r.precio_maximo.ordenados, res.precio_maximo.precio), 0)} de las simulaciones. Comprar "
-        f"con 80 % de confianza de llegar al {_pct_limpio(p.tasa_exigida)} pide pagar como máximo "
-        f"{usd_redondo(_confianza(r.confianza, 0.8))}. Con rangos asimétricos (más para perder que para "
-        f"ganar), la probabilidad al precio pedido baja a "
-        f"{pct(prob_conviene(r.asimetrica.precio_maximo.ordenados, p.precio_terreno), 0)}."
+        "**Cuánto creerle.** Las probabilidades de los escalones salen de mover a la vez las cinco variables de "
+        f"mercado ({miles(r.n)} simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) con rangos que "
+        f"también son supuestos. Al precio pedido el capital pierde plata en {pct(r.prob_perdida, 0)} de los casos: "
+        f"el riesgo principal no es perder, es rendir menos que el {_pct_limpio(p.tasa_exigida)}. Las correlaciones "
+        f"{correlaciones} la probabilidad al precio pedido ({pct(ped.prob, 0)} con ellas, {pct(sin_correlaciones, 0)} "
+        f"sin ellas); la forma de los rangos pesa {forma} ({pct(ped.prob_asimetrica, 0)} con los asimétricos). "
+        "Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres de «Qué lo haría "
+        "rechazar», en cambio, no dependen de ningún rango."
     )
 
 
@@ -851,28 +848,37 @@ def bloque_decision(res: Resultado) -> str:
 
 
 def bloque_titular(res: Resultado) -> str:
-    """Las cifras principales en una tabla, para abrir el README."""
-    p, i, r, lb = res.caso.parametros, res.base.indicadores, res.riesgo, res.linea_base
+    """Las cifras principales en una tabla, para abrir el README: primero el veredicto en tres escalones."""
+    p, i, r, lb, v = res.caso.parametros, res.base.indicadores, res.riesgo, res.linea_base, res.veredicto
+    eq, ped, conf = (v.escalon(k) for k in ("equilibrio", "pedido", "confianza"))
     globales = res.sensibilidad_global
     cercanos = [
         f"{q.variable.nombre.lower()} {pct(q.cambio_relativo or 0, signo=True)}"
         for q in res.quiebres
         if q.variable.clave != "tasa_exigida" and q.valor is not None
     ]
+    confianza = pct(v.confianza_exigida, 0)
+    if not v.conviene_caso_base:
+        veredicto = "no conviene ni en el caso base"
+    elif ped.prob < v.confianza_exigida:
+        veredicto = f"al precio pedido conviene en el caso base, no con {confianza} de confianza"
+    else:
+        veredicto = f"al precio pedido conviene, con {confianza} de confianza o más"
     filas = [
         (
-            f"**Precio máximo del lote** (VAN del capital = 0 a {_pct_limpio(p.tasa_exigida)})",
-            f"**{usd(res.precio_maximo.precio)}**",
+            f"**Veredicto: {veredicto}** (probabilidad de llegar a la tasa exigida pagando cada precio, "
+            f"{miles(r.n)} simulaciones)",
+            f"equilibrio {usd(eq.precio)}: {pct(eq.prob, 0)} · pedido {usd(ped.precio)}: {pct(ped.prob, 0)} "
+            f"({pct(ped.prob_asimetrica, 0)} con rangos asimétricos) · **{usd(conf.precio)}: {confianza}**",
         ),
         (
-            f"Al precio pedido ({usd(p.precio_terreno)}): VAN y TIR del capital",
+            f"**Precio máximo del lote en el caso base** (VAN del capital = 0 a {_pct_limpio(p.tasa_exigida)})",
+            f"**{usd(eq.precio)}**",
+        ),
+        (
+            f"Al precio pedido ({usd(p.precio_terreno)}): VAN y TIR del capital en el caso base",
             f"{usd(i.van)} · {pct(i.tir_capital)}",
         ),
-        (
-            f"Probabilidad de llegar a la tasa exigida al precio pedido ({miles(r.n)} simulaciones)",
-            pct(prob_conviene(r.precio_maximo.ordenados, p.precio_terreno), 0),
-        ),
-        ("Precio del lote con 80 % de confianza", usd(_confianza(r.confianza, 0.8))),
         (
             "Lo que más pesa en el VAN (índices de Sobol)",
             f"{globales[0].variable.nombre.lower()} {pct(globales[0].indice.total, 0)}, "

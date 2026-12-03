@@ -113,6 +113,24 @@ def test_claves_nuevas_del_riesgo(datos: dict[str, Any], resultado: Resultado) -
     assert datos["sensibilidad_global"][0]["variable"] == "precio_m2"
 
 
+def test_veredicto_en_el_json(datos: dict[str, Any], resultado: Resultado) -> None:
+    """La clave nueva ``veredicto``: los tres escalones de la recomendación con sus probabilidades."""
+    v = datos["veredicto"]
+    assert v["conviene_caso_base"] == resultado.conviene
+    assert v["confianza_exigida"] == 0.8
+    escalones = {e["clave"]: e for e in v["escalones"]}
+    assert [e["clave"] for e in v["escalones"]] == ["equilibrio", "pedido", "confianza"]
+    assert escalones["equilibrio"]["precio"] == round(resultado.precio_maximo.precio)
+    assert escalones["pedido"]["precio"] == resultado.caso.parametros.precio_terreno
+    # Coincide con lo que ya traía el JSON: el precio con 80 % de confianza y P(VAN < 0) al precio pedido.
+    ochenta = next(c["precio"] for c in datos["riesgo"]["confianza"] if c["confianza"] == 0.8)
+    assert escalones["confianza"]["precio"] == ochenta
+    assert escalones["pedido"]["prob"] == pytest.approx(1 - datos["riesgo"]["prob_van_negativo"], abs=1e-4)
+    asimetrica = datos["riesgo"]["variantes"]["asimetrica"]["prob_van_negativo"]
+    assert escalones["pedido"]["prob_asimetrica"] == pytest.approx(1 - asimetrica, abs=1e-4)
+    assert escalones["confianza"]["prob"] == pytest.approx(0.8, abs=2e-4)
+
+
 def test_el_readme_documenta_cada_clave(datos: dict[str, object]) -> None:
     readme = (RAIZ / "README.md").read_text(encoding="utf-8")
     seccion = readme.split("## Para el desarrollador de la página", 1)[1].split("\n## ", 1)[0]

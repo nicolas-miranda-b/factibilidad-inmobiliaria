@@ -15,7 +15,7 @@ from inmobiliario.config import Caso, Escenario
 from inmobiliario.decision import EstructuraCapital, Mapa, Tramo, cascada, estructura_capital, mapa_decision
 from inmobiliario.flujos import FlujosMensuales, PrecioMaximo, flujos, precio_maximo_terreno
 from inmobiliario.linea_base import LineaBase, linea_base
-from inmobiliario.riesgo import Riesgo, simular
+from inmobiliario.riesgo import Riesgo, prob_conviene, simular
 from inmobiliario.sensibilidad import (
     BarraTornado,
     Quiebre,
@@ -26,6 +26,33 @@ from inmobiliario.sensibilidad import (
     tornado,
 )
 from inmobiliario.sobol import SensibilidadGlobal, sensibilidad_global
+
+# La confianza que se le exige a la compra para leer la recomendación: la fracción de simulaciones en
+# que el capital llega a la tasa exigida. Es una vara de lectura (una de las de SupuestosRiesgo.confianzas),
+# no un supuesto del modelo: no cambia ninguna cifra, solo cuál se destaca.
+CONFIANZA_EXIGIDA = 0.8
+
+
+@dataclass(frozen=True)
+class Escalon:
+    """Un precio del terreno y la probabilidad de que el capital llegue a la tasa exigida pagándolo."""
+
+    clave: str  # "equilibrio" (el precio máximo del caso base), "pedido" o "confianza"
+    precio: float
+    prob: float  # P(VAN ≥ 0) con los rangos principales (simétricos, con correlaciones)
+    prob_asimetrica: float  # la misma, con los rangos asimétricos
+
+
+@dataclass(frozen=True)
+class Veredicto:
+    """La recomendación en tres escalones: el equilibrio del caso base, el precio pedido y el de la confianza."""
+
+    conviene_caso_base: bool  # VAN del capital ≥ 0 al precio pedido, con los supuestos del caso base
+    confianza_exigida: float
+    escalones: tuple[Escalon, ...]  # equilibrio, pedido y confianza, en ese orden
+
+    def escalon(self, clave: str) -> Escalon:
+        return next(e for e in self.escalones if e.clave == clave)
 
 
 @dataclass(frozen=True)
@@ -54,6 +81,30 @@ class Resultado:
     def holgura(self) -> float:
         """Precio máximo − precio pedido (USD)."""
         return self.precio_maximo.precio - self.caso.parametros.precio_terreno
+
+    @property
+    def veredicto(self) -> Veredicto:
+        """Los tres precios de la recomendación con su probabilidad de llegar a la tasa exigida."""
+        r = self.riesgo
+        confianza = next(x for c, x in r.confianza if abs(c - CONFIANZA_EXIGIDA) < 1e-9)
+        precios = (
+            ("equilibrio", self.precio_maximo.precio),
+            ("pedido", self.caso.parametros.precio_terreno),
+            ("confianza", confianza),
+        )
+        return Veredicto(
+            conviene_caso_base=self.conviene,
+            confianza_exigida=CONFIANZA_EXIGIDA,
+            escalones=tuple(
+                Escalon(
+                    clave,
+                    precio,
+                    prob_conviene(r.precio_maximo.ordenados, precio),
+                    prob_conviene(r.asimetrica.precio_maximo.ordenados, precio),
+                )
+                for clave, precio in precios
+            ),
+        )
 
     def escenario(self, clave: str) -> ResultadoEscenario:
         return next(e for e in self.escenarios if e.escenario.clave == clave)

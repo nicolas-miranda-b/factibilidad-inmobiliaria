@@ -27,6 +27,7 @@ sistemas no cambia ninguna corrida.
 
 from __future__ import annotations
 
+import bisect
 import math
 import random
 from collections.abc import Sequence
@@ -225,6 +226,11 @@ def cuantil(ordenados: Sequence[float], q: float) -> float:
     abajo = math.floor(posicion)
     arriba = min(abajo + 1, len(ordenados) - 1)
     return ordenados[abajo] + (ordenados[arriba] - ordenados[abajo]) * (posicion - abajo)
+
+
+def prob_conviene(ordenados: Sequence[float], precio: float) -> float:
+    """Fracción de corridas cuyo precio máximo alcanza ``precio`` (P(VAN ≥ 0) pagando eso)."""
+    return 1 - bisect.bisect_left(ordenados, precio) / len(ordenados)
 
 
 def media(valores: Sequence[float]) -> float:

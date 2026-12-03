@@ -9325,5 +9325,29 @@
    "nombre": "IUE",
    "valor": -134488.21
   }
- ]
+ ],
+ "veredicto": {
+  "conviene_caso_base": true,
+  "confianza_exigida": 0.8,
+  "escalones": [
+   {
+    "clave": "equilibrio",
+    "precio": 820667,
+    "prob": 0.4634,
+    "prob_asimetrica": 0.1222
+   },
+   {
+    "clave": "pedido",
+    "precio": 650000,
+    "prob": 0.6235,
+    "prob_asimetrica": 0.313
+   },
+   {
+    "clave": "confianza",
+    "precio": 418337,
+    "prob": 0.8,
+    "prob_asimetrica": 0.6326
+   }
+  ]
+ }
 }
