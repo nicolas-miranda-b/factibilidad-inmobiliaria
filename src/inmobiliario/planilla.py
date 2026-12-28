@@ -109,7 +109,10 @@ def _columnas(s: dict[str, str], primera: int, ultima: int) -> list[Columna]:
             USD,
             lambda r, p: f"=-{s['costo_obra']}*(B{r}-{antes('B', r, p)})",
         ),
+        Columna("imprevistos", "Imprevistos de obra", USD, lambda r, _: f"={s['imprevistos_pct']}*C{r}"),
+        Columna("supervision", "Supervisión de obra", USD, lambda r, _: f"={s['supervision_pct']}*C{r}"),
         Columna("terreno", "Terreno", USD, lambda r, _: f"=IF(A{r}=0,-{s['precio_terreno']},0)"),
+        Columna("gastos_compra", "Gastos de compra", USD, lambda r, _: f"={s['gastos_compra_pct']}*F{r}"),
         Columna(
             "proyecto",
             "Proyecto y permisos",
@@ -128,42 +131,42 @@ def _columnas(s: dict[str, str], primera: int, ultima: int) -> list[Columna]:
             "contratos",
             "Contratos firmados",
             USD,
-            lambda r, _: f"=F{r}*{s['precio_unidad']}*IF(A{r}<{s['entrega']},1-{s['descuento_preventa']},1)",
+            lambda r, _: f"=I{r}*{s['precio_unidad']}*IF(A{r}<{s['entrega']},1-{s['descuento_preventa']},1)",
         ),
-        Columna("anticipos", "Anticipos", USD, lambda r, _: f"=IF(A{r}<{s['entrega']},G{r}*{s['anticipo']},0)"),
+        Columna("anticipos", "Anticipos", USD, lambda r, _: f"=IF(A{r}<{s['entrega']},J{r}*{s['anticipo']},0)"),
         Columna(
             "aux_cuotas",
             "Auxiliar: preventa / avance que falta",
             USD,
-            lambda r, _: f"=IF(AND(A{r}<{s['entrega']},1-B{r}>1E-9),G{r}/(1-B{r}),0)",
+            lambda r, _: f"=IF(AND(A{r}<{s['entrega']},1-B{r}>1E-9),J{r}/(1-B{r}),0)",
         ),
-        Columna("aux_cuotas_acum", "Auxiliar: acumulado", USD, lambda r, p: f"={antes('J', r, p)}+I{r}"),
+        Columna("aux_cuotas_acum", "Auxiliar: acumulado", USD, lambda r, p: f"={antes('M', r, p)}+L{r}"),
         Columna(
             "cuotas",
             "Cuotas por avance",
             USD,
-            lambda r, p: f"={s['cuotas_avance']}*(B{r}-{antes('B', r, p)})*{antes('J', r, p)}",
+            lambda r, p: f"={s['cuotas_avance']}*(B{r}-{antes('B', r, p)})*{antes('M', r, p)}",
         ),
         Columna(
             "aux_sin_avance",
             "Auxiliar: preventa con la obra terminada",
             USD,
-            lambda r, _: f"=IF(AND(A{r}<{s['entrega']},1-B{r}<=1E-9),G{r},0)",
+            lambda r, _: f"=IF(AND(A{r}<{s['entrega']},1-B{r}<=1E-9),J{r},0)",
         ),
         Columna(
-            "aux_preventa", "Auxiliar: contratos de preventa", USD, lambda r, _: f"=IF(A{r}<{s['entrega']},G{r},0)"
+            "aux_preventa", "Auxiliar: contratos de preventa", USD, lambda r, _: f"=IF(A{r}<{s['entrega']},J{r},0)"
         ),
         Columna(
             "escrituras",
             "Escrituras (contra entrega)",
             USD,
             lambda r, _: (
-                f"=IF(A{r}={s['entrega']},(1-{s['anticipo']}-{s['cuotas_avance']})*SUM({rango('M')})"
-                f"+{s['cuotas_avance']}*SUM({rango('L')}),0)+IF(A{r}>={s['entrega']},G{r},0)"
+                f"=IF(A{r}={s['entrega']},(1-{s['anticipo']}-{s['cuotas_avance']})*SUM({rango('P')})"
+                f"+{s['cuotas_avance']}*SUM({rango('O')}),0)+IF(A{r}>={s['entrega']},J{r},0)"
             ),
         ),
-        Columna("cobros", "Cobros", USD, lambda r, _: f"=H{r}+K{r}+N{r}"),
-        Columna("comisiones", "Comisiones", USD, lambda r, _: f"=-{s['comision']}*G{r}"),
+        Columna("cobros", "Cobros", USD, lambda r, _: f"=K{r}+N{r}+Q{r}"),
+        Columna("comisiones", "Comisiones", USD, lambda r, _: f"=-{s['comision']}*J{r}"),
         Columna("marketing", "Marketing", USD, lambda r, _: f"=IF({venta.format(r=r)},-{s['marketing_mes']},0)"),
         Columna(
             "gastos_generales",
@@ -171,55 +174,55 @@ def _columnas(s: dict[str, str], primera: int, ultima: int) -> list[Columna]:
             USD,
             lambda r, _: f"=IF(AND(A{r}>=1,A{r}<={s['cierre']}),-{s['gastos_generales_mes']},0)",
         ),
-        Columna("it", "IT", USD, lambda r, _: f"=-{s['it']}*O{r}"),
-        Columna("operativo", "Flujo operativo", USD, lambda r, _: f"=C{r}+D{r}+E{r}+O{r}+P{r}+Q{r}+R{r}+S{r}"),
+        Columna("it", "IT", USD, lambda r, _: f"=-{s['it']}*R{r}"),
+        Columna("operativo", "Flujo operativo", USD, lambda r, _: f"=SUM(C{r}:H{r})+SUM(R{r}:V{r})"),
         Columna(
             "iue_sin_deuda",
             "IUE sin deuda",
             USD,
-            lambda r, _: f"=IF(A{r}={s['cierre']},-{s['iue']}*MAX(0,SUM({rango('T')})),0)",
+            lambda r, _: f"=IF(A{r}={s['cierre']},-{s['iue']}*MAX(0,SUM({rango('W')})),0)",
         ),
-        Columna("flujo_proyecto", "Flujo del proyecto (sin deuda)", USD, lambda r, _: f"=T{r}+U{r}"),
-        Columna("saldo_inicial", "Crédito: saldo inicial", USD, lambda r, p: f"={antes('AC', r, p)}"),
-        Columna("intereses", "Crédito: interés del mes", USD, lambda r, _: f"=W{r}*{s['r_credito']}"),
+        Columna("flujo_proyecto", "Flujo del proyecto (sin deuda)", USD, lambda r, _: f"=W{r}+X{r}"),
+        Columna("saldo_inicial", "Crédito: saldo inicial", USD, lambda r, p: f"={antes('AF', r, p)}"),
+        Columna("intereses", "Crédito: interés del mes", USD, lambda r, _: f"=Z{r}*{s['r_credito']}"),
         Columna(
             "intereses_capitalizados",
             "Crédito: interés capitalizado",
             USD,
-            lambda r, _: f"=IF({s['capitalizar_intereses']}=1,MIN(X{r},MAX(0,{s['tope']}-W{r})),0)",
+            lambda r, _: f"=IF({s['capitalizar_intereses']}=1,MIN(AA{r},MAX(0,{s['tope']}-Z{r})),0)",
         ),
-        Columna("intereses_pagados", "Crédito: interés pagado", USD, lambda r, _: f"=-(X{r}-Y{r})"),
+        Columna("intereses_pagados", "Crédito: interés pagado", USD, lambda r, _: f"=-(AA{r}-AB{r})"),
         Columna(
             "desembolsos",
             "Crédito: desembolso",
             USD,
-            lambda r, _: f"=MIN({s['credito_pct']}*-C{r},MAX(0,{s['tope']}-W{r}-Y{r}))",
+            lambda r, _: f"=MIN({s['credito_pct']}*-C{r},MAX(0,{s['tope']}-Z{r}-AB{r}))",
         ),
         Columna(
             "repagos",
             "Crédito: repago",
             USD,
             lambda r, _: (
-                f"=-IF(A{r}>={s['vencimiento']},W{r}+Y{r}+AA{r},MIN(W{r}+Y{r}+AA{r},{s['repago_escrituras']}*N{r}))"
+                f"=-IF(A{r}>={s['vencimiento']},Z{r}+AB{r}+AD{r},MIN(Z{r}+AB{r}+AD{r},{s['repago_escrituras']}*Q{r}))"
             ),
         ),
-        Columna("saldo_deuda", "Crédito: saldo final", USD, lambda r, _: f"=W{r}+Y{r}+AA{r}+AB{r}"),
+        Columna("saldo_deuda", "Crédito: saldo final", USD, lambda r, _: f"=Z{r}+AB{r}+AD{r}+AE{r}"),
         Columna(
             "iue",
             "IUE (con los intereses descontados)",
             USD,
-            lambda r, _: f"=IF(A{r}={s['cierre']},-{s['iue']}*MAX(0,SUM({rango('T')})-SUM({rango('X')})),0)",
+            lambda r, _: f"=IF(A{r}={s['cierre']},-{s['iue']}*MAX(0,SUM({rango('W')})-SUM({rango('AA')})),0)",
         ),
-        Columna("flujo_capital", "Flujo del capital propio", USD, lambda r, _: f"=T{r}+AA{r}+Z{r}+AB{r}+AD{r}"),
-        Columna("acumulado_capital", "Capital: acumulado", USD, lambda r, p: f"={antes('AF', r, p)}+AE{r}"),
-        Columna("acumulado_proyecto", "Proyecto: acumulado", USD, lambda r, p: f"={antes('AG', r, p)}+V{r}"),
+        Columna("flujo_capital", "Flujo del capital propio", USD, lambda r, _: f"=W{r}+AD{r}+AC{r}+AE{r}+AG{r}"),
+        Columna("acumulado_capital", "Capital: acumulado", USD, lambda r, p: f"={antes('AI', r, p)}+AH{r}"),
+        Columna("acumulado_proyecto", "Proyecto: acumulado", USD, lambda r, p: f"={antes('AJ', r, p)}+Y{r}"),
         Columna(
             "saldo_por_cobrar",
             "Saldo por cobrar de ventas firmadas",
             USD,
-            lambda r, _: f"=MAX(0,SUM(G${primera}:G{r})-SUM(O${primera}:O{r}))",
+            lambda r, _: f"=MAX(0,SUM(J${primera}:J{r})-SUM(R${primera}:R{r}))",
         ),
-        Columna("cobertura", "Cobertura con ventas firmadas", "0.00", lambda r, _: f'=IF(AC{r}>1E-9,AH{r}/AC{r},"")'),
+        Columna("cobertura", "Cobertura con ventas firmadas", "0.00", lambda r, _: f'=IF(AF{r}>1E-9,AK{r}/AF{r},"")'),
     ]
 
 
@@ -300,7 +303,8 @@ def indicadores(s: dict[str, str], col: dict[str, str], primera: int, ultima: in
         Indicador(
             "precio_maximo",
             "Precio máximo del terreno (fórmula cerrada)",
-            f"={s['precio_terreno']}+B2/(1-IF(B8>0,{s['iue']}*(1+{s['r_exigida']})^(-{s['cierre']}),0))",
+            f"={s['precio_terreno']}+B2/((1+{s['gastos_compra_pct']})"
+            f"*(1-IF(B8>0,{s['iue']}*(1+{s['r_exigida']})^(-{s['cierre']}),0)))",
             USD,
         ),
     ]

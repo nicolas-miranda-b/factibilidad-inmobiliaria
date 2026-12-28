@@ -102,7 +102,7 @@ def figura_riesgo_van(res: Resultado, ruta: Path) -> None:
     arriba.axvline(0, color=TINTA, linewidth=1.0)
     for valor, texto, lado in (
         (r.valor_en_riesgo, f"el 5 % peor queda debajo\nde {usd_miles(r.valor_en_riesgo)}", "right"),
-        (r.van_base, f"caso base\n(determinista):\n{usd_miles(r.van_base)}", "left"),
+        (r.van_base, f"caso base\n(determinista):\n{usd_miles(r.van_base)}", "left" if r.van_base >= 0 else "right"),
     ):
         arriba.axvline(valor / 1e3, color=TINTA_2, linewidth=0.9)
         corrido = valor / 1e3 + (12 if lado == "left" else -12)
@@ -211,7 +211,16 @@ def figura_confianza(res: Resultado, ruta: Path) -> None:
         (res.precio_maximo.precio, f"máximo del caso base\n{usd_miles(res.precio_maximo.precio)}"),
     ):
         eje.axvline(valor / 1e3, color=EJE, linewidth=0.9, zorder=0)
-        eje.text(valor / 1e3 + 8, 99, texto, va="top", ha="left", fontsize=7.5, color=TINTA_2)
+        izquierda = valor == min(p.precio_terreno, res.precio_maximo.precio)  # cada rótulo, de su lado de afuera
+        eje.text(
+            valor / 1e3 + (-8 if izquierda else 8),
+            99,
+            texto,
+            va="top",
+            ha="right" if izquierda else "left",
+            fontsize=7.5,
+            color=TINTA_2,
+        )
     marcas = [
         (p.precio_terreno, prob_conviene(r.precio_maximo.ordenados, p.precio_terreno)),
         (res.precio_maximo.precio, prob_conviene(r.precio_maximo.ordenados, res.precio_maximo.precio)),
@@ -482,7 +491,7 @@ def figura_capital(res: Resultado, ruta: Path) -> None:
         fontsize=7.5,
         color=TINTA_2,
     )
-    izq.set_ylim(p.precio_terreno / 1e3 - 30, None)
+    izq.set_ylim(min(p.precio_terreno, *(x.precio_maximo for x in c.puntos)) / 1e3 - 30, None)
     base = c.punto(p.tasa_credito, p.credito_pct)
     izq.plot(
         [100 * p.credito_pct],
@@ -555,9 +564,11 @@ def figura_cascada(res: Resultado, ruta: Path) -> None:
     figura, eje = plt.subplots(figsize=(10.0, 5.6), dpi=150)
     figura.subplots_adjust(left=0.09, right=0.97, top=0.81, bottom=0.18)
     etiquetas = {
-        "ventas": "Ventas\n(sin descontar)",
-        "tiempo": "Cobrarlas\ncon el tiempo",
+        "ventas": "Ventas sin\ndescontar",
+        "tiempo": "Cobrarlas\nmás tarde",
+        "compra": "Compra\ndel lote",
         "obra": "Obra",
+        "adicionales": "Imprevistos\ny superv.",
         "proyecto": "Proyecto y\npermisos",
         "comercial": "Comisiones\ny marketing",
         "gastos": "Gastos\ngenerales",
@@ -577,7 +588,7 @@ def figura_cascada(res: Resultado, ruta: Path) -> None:
     barras.append((0.0, nivel, OSCURO, "Precio máximo\ndel terreno"))
     techo = tramos[0].valor / 1e3
     for x, (base, alto, color, _) in enumerate(barras):
-        eje.bar(x, alto, bottom=base, width=0.62, color=color, edgecolor=SUPERFICIE, linewidth=1.0)
+        eje.bar(x, alto, bottom=base, width=0.62, color=color, linewidth=0)
         tope = base + max(alto, 0.0)
         extremos = (0, len(barras) - 1)
         texto = _miles_usd(alto) if x in extremos else f"{'+' if alto >= 0 else '−'}{_miles_usd(abs(alto))}"
@@ -587,10 +598,10 @@ def figura_cascada(res: Resultado, ruta: Path) -> None:
             eje.plot([x - 1 + 0.31, x - 0.31], [extremo, extremo], color=TINTA_2, linewidth=0.7)
     eje.axhline(p.precio_terreno / 1e3, color=TINTA_2, linewidth=0.9)
     eje.text(
-        len(barras) - 1.5,
+        2,  # debajo de los gastos de compra, donde no hay barras
         p.precio_terreno / 1e3 - techo * 0.01,
-        f"precio pedido: {usd_miles(p.precio_terreno)}",
-        ha="right",
+        f"precio pedido:\n{usd_miles(p.precio_terreno)}",
+        ha="center",
         va="top",
         fontsize=7.5,
         color=TINTA_2,
@@ -654,12 +665,12 @@ def frase_riesgo(res: Resultado) -> str:
     return (
         "**Cuánto creerle.** Las probabilidades de los escalones salen de mover a la vez las cinco variables de "
         f"mercado ({miles(r.n)} simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) con rangos que "
-        f"también son supuestos. Al precio pedido el capital pierde plata en {pct(r.prob_perdida, 0)} de los casos: "
-        f"el riesgo principal no es perder, es rendir menos que el {_pct_limpio(p.tasa_exigida)}. Las correlaciones "
+        f"también son supuestos. Al precio pedido el capital pierde plata en {pct(r.prob_perdida, 0)} de los casos y "
+        f"rinde menos que el {_pct_limpio(p.tasa_exigida)} en {pct(r.prob_van_negativo, 0)}. Las correlaciones "
         f"{correlaciones} la probabilidad al precio pedido ({pct(ped.prob, 0)} con ellas, {pct(sin_correlaciones, 0)} "
         f"sin ellas); la forma de los rangos pesa {forma} ({pct(ped.prob_asimetrica, 0)} con los asimétricos). "
-        "Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres de «Qué lo haría "
-        "rechazar», en cambio, no dependen de ningún rango."
+        "Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres, en "
+        "cambio, no dependen de ningún rango."
     )
 
 
@@ -718,16 +729,23 @@ def bloque_riesgo(res: Resultado) -> str:
     absorcion = next(b for b in res.tornado if b.variable.clave == "absorcion")
     baja, sube = absorcion.van_base - absorcion.van_bajo, absorcion.van_alto - absorcion.van_base
     escenarios = {e.escenario.clave: e for e in r.escenarios}
+    mediana = _confianza(r.confianza, 0.5)
     lineas += [
         "",
         f"- **Al precio pedido el VAN es negativo en {pct(r.prob_van_negativo)} de las simulaciones** (error "
-        f"estándar {pct(r.error_prob_van_negativo)}) y la utilidad después del IUE, en {pct(r.prob_perdida)}: el "
-        f"riesgo principal no es perder plata, es que el capital rinda menos que el {_pct_limpio(p.tasa_exigida)}. "
+        f"estándar {pct(r.error_prob_van_negativo)}): el capital rinde menos que el {_pct_limpio(p.tasa_exigida)}. "
+        f"La utilidad después del IUE es negativa, o sea que se pierde plata, en {pct(r.prob_perdida)}. "
         f"En el 5 % peor el VAN queda debajo de {usd(r.valor_en_riesgo)} (promedio de esa cola: {usd(r.cola)}).",
-        f"- **El VAN medio, {usd(r.van.media)}, es menor que el del caso base, {usd(r.van_base)}**: con las "
-        f"mismas chances de subir que de bajar, la absorción lenta resta más de lo que suma la rápida (en el "
-        f"tornado, −30 % resta {usd(baja)} y +30 % suma {usd(sube)}). Por eso el precio con 50 % de confianza, "
-        f"{usd(_confianza(r.confianza, 0.5))}, queda debajo del máximo determinista, "
+        f"- **El VAN medio, {usd(r.van.media)}, es {'menor' if r.van.media < r.van_base else 'mayor'} que el del caso "
+        f"base, {usd(r.van_base)}**"
+        + (
+            f": con las mismas chances de subir que de bajar, la absorción lenta resta más de lo que suma la rápida "
+            f"(en el tornado, −30 % resta {usd(baja)} y +30 % suma {usd(sube)})"
+            if r.van.media < r.van_base and baja > sube
+            else ""
+        )
+        + f". El precio con 50 % de confianza es {usd(mediana)}, "
+        f"{'debajo' if mediana < res.precio_maximo.precio else 'encima'} del máximo determinista, "
         f"{usd(res.precio_maximo.precio)}.",
         f"- **Los escenarios del README no son igual de probables.** Con estos rangos, un precio −10 % o peor "
         f"tiene {pct(escenarios['precio'].probabilidad)} de probabilidad; una obra +15 % o peor, "
@@ -739,7 +757,7 @@ def bloque_riesgo(res: Resultado) -> str:
         f"pagaría {usd(_confianza(r.confianza, 0.9))} con correlaciones y "
         f"{usd(_confianza(r.independiente.confianza, 0.9))} sin ellas. **La forma pesa más**: con los rangos "
         f"asimétricos la probabilidad de no llegar sube a {pct(r.asimetrica.prob_van_negativo)} y el precio con 50 % "
-        f"de confianza baja a {usd(_confianza(r.asimetrica.confianza, 0.5))}, debajo del pedido. Saber cuál de las "
+        f"de confianza baja a {usd(_confianza(r.asimetrica.confianza, 0.5))}. Saber cuál de las "
         "dos se parece al mercado vale más que afinar la simulación.",
         f"- **La caja.** El capital propio que llega a estar puesto a la vez tiene mediana "
         f"{usd(r.exposicion.cuantil(0.5))} y en el 5 % de las simulaciones pasa de {usd(r.exposicion.cuantil(0.95))} "
@@ -859,7 +877,7 @@ def bloque_titular(res: Resultado) -> str:
     ]
     confianza = pct(v.confianza_exigida, 0)
     if not v.conviene_caso_base:
-        veredicto = "no conviene ni en el caso base"
+        veredicto = "al precio pedido no conviene ni en el caso base"
     elif ped.prob < v.confianza_exigida:
         veredicto = f"al precio pedido conviene en el caso base, no con {confianza} de confianza"
     else:
@@ -884,7 +902,16 @@ def bloque_titular(res: Resultado) -> str:
             f"{globales[0].variable.nombre.lower()} {pct(globales[0].indice.total, 0)}, "
             f"{globales[1].variable.nombre.lower()} {pct(globales[1].indice.total, 0)}",
         ),
-        ("Quiebres más cercanos (una variable a la vez)", " · ".join(cercanos[:2])),
+        (
+            "Quiebres más cercanos (una variable a la vez)"
+            if res.conviene
+            else "Lo que haría falta para que convenga (una variable a la vez)",
+            " · ".join(cercanos[:2]),
+        ),
+        (
+            "Sin imprevistos, supervisión ni gastos de compra (los tres, supuestos de trabajo), el precio máximo sería",
+            usd(res.costos_agregados[0].precio),
+        ),
         (
             f"La regla del {round(lb.incidencia * 100)} % de las ventas",
             f"paga {usd(abs(lb.diferencia))} {'de más' if lb.diferencia > 0 else 'de menos'}",

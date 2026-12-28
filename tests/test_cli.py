@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import csv
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from inmobiliario.analisis import CONFIANZA_EXIGIDA, Resultado
+from inmobiliario.analisis import CONFIANZA_EXIGIDA, Resultado, analizar
 from inmobiliario.cli import main
+from inmobiliario.config import Caso, Parametros, SupuestosAnalisis, SupuestosRiesgo
 from inmobiliario.formato import pct, usd, usd_redondo
 from inmobiliario.reporte import (
     BLOQUES,
     FIGURAS,
     actualizar_readme,
+    bloque_costos,
     bloque_ingles,
     bloque_recomendacion,
     bloques,
@@ -70,7 +73,8 @@ def test_report_escribe_figuras_y_bloques(tmp_path: Path) -> None:
     assert "viejo" not in texto
     assert "Cuánto pagar, en tres escalones" in texto
     assert "Cuánto creerle" in texto
-    assert "Qué lo haría rechazar" in texto
+    assert "Qué haría falta para que convenga" in texto
+    assert "Eso da vuelta el veredicto" in texto
     reporte = (tmp_path / "reporte.md").read_text(encoding="utf-8")
     assert "## Sensibilidad" in reporte
     assert "img/tornado.png" in reporte
@@ -117,21 +121,23 @@ def test_la_recomendacion_es_coherente_con_el_riesgo(resultado: Resultado) -> No
     assert ped.prob == pytest.approx(1 - r.prob_van_negativo)
     assert conf.prob == pytest.approx(CONFIANZA_EXIGIDA, abs=1.5 / r.n)
     assert ped.prob_asimetrica == pytest.approx(1 - r.asimetrica.prob_van_negativo)
-    # Más se paga, menos confianza: el orden que la recomendación cuenta.
-    assert conf.precio < ped.precio < eq.precio
-    assert conf.prob > ped.prob > eq.prob
-    assert v.conviene_caso_base == resultado.conviene
+    # Más se paga, menos confianza. El pedido queda del lado del equilibrio que dice el veredicto.
+    por_precio = sorted((eq, ped, conf), key=lambda e: e.precio)
+    assert [e.prob for e in por_precio] == sorted((e.prob for e in por_precio), reverse=True)
+    assert v.conviene_caso_base == resultado.conviene == (ped.precio <= eq.precio)
+    assert not resultado.conviene
 
     texto = bloque_recomendacion(resultado)
     for frase in (
         f"{usd_redondo(eq.precio)} es el precio de equilibrio del caso base",
         f"en {pct(eq.prob, 0)} de las simulaciones",
-        f"{usd(ped.precio)}, conviene en el caso base",
+        f"{usd(ped.precio)}, no conviene en el caso base",
         f"en {pct(ped.prob, 0)} de las simulaciones",
         f"en {pct(ped.prob_asimetrica, 0)}",
         f"Quien exija {pct(CONFIANZA_EXIGIDA, 0)} de confianza no debería pagar más de unos {usd_redondo(conf.precio)}",
         usd(conf.precio),
-        "**Qué hacer.** Negociar a la baja",
+        "**Qué hacer.** No comprar al precio pedido",
+        "**Qué haría falta para que convenga.**",
         "**Cuánto creerle.**",
     ):
         assert frase in texto, frase
@@ -143,16 +149,42 @@ def test_la_recomendacion_es_coherente_con_el_riesgo(resultado: Resultado) -> No
         assert f"{pct(g.indice.total, 0)}" in texto
 
     titular = bloque_titular(resultado)
-    assert "**Veredicto: al precio pedido conviene en el caso base, no con 80 % de confianza**" in titular
+    assert "**Veredicto: al precio pedido no conviene ni en el caso base**" in titular
     for cifra in (usd(eq.precio), pct(eq.prob, 0), usd(ped.precio), pct(ped.prob, 0), usd(conf.precio)):
         assert cifra in titular, cifra
 
     ingles = bloque_ingles(resultado)
     assert "pay at most" not in ingles
     assert "base-case break-even price" in ingles
+    assert "does not work in the base case" in ingles
     assert f"meets the hurdle in {ped.prob * 100:.0f} % of the draws" in ingles
     assert f"{ped.prob_asimetrica * 100:.0f} % if the ranges are skewed" in ingles
     assert f"pay no more than about USD {round(conf.precio / 10_000) * 10_000:,.0f}" in ingles
+
+
+def test_el_texto_se_da_vuelta_si_conviene(parametros: Parametros) -> None:
+    """El veredicto y sus frases salen de las cuentas: con un lote más barato dicen lo contrario."""
+    chico = SupuestosRiesgo(replicas=2, replicas_variantes=2, por_replica=200, sobol_bloques=2, capital_corridas=200)
+    caso = Caso(replace(parametros, precio_terreno=400_000.0), SupuestosAnalisis(riesgo=chico))
+    res = analizar(caso)
+    assert res.conviene
+    texto = bloque_recomendacion(res)
+    assert "USD 400.000, conviene en el caso base" in texto
+    assert "**Qué lo haría rechazar.**" in texto
+    assert "La holgura hasta el equilibrio es de" in texto
+    assert "No comprar" not in texto
+    assert "Qué haría falta" not in texto
+    assert "al precio pedido conviene en el caso base" in bloque_titular(res)
+    assert "the deal works in the base case" in bloque_ingles(res)
+    assert "El veredicto en el caso base no cambia" in bloque_costos(res)
+
+
+def test_el_bloque_de_costos_explica_el_cambio(resultado: Resultado) -> None:
+    texto = bloque_costos(resultado)
+    antes, ahora = resultado.costos_agregados[0].precio, resultado.precio_maximo.precio
+    assert f"baja de {usd(antes)} a **{usd(ahora)}**" in texto
+    assert "da vuelta el veredicto" in texto
+    assert "supuestos de trabajo, no datos de mercado" in texto
 
 
 def test_el_recorrido_manda_a_cuanto_creerle() -> None:

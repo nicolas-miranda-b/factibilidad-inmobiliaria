@@ -16,6 +16,9 @@
     "precio_m2": 1405.0314465408806,
     "costo_obra_m2": 480.0,
     "proyecto_pct": 0.06,
+    "imprevistos_pct": 0.05,
+    "supervision_pct": 0.035,
+    "gastos_compra_pct": 0.04,
     "meses_proyecto": 6,
     "meses_obra": 24,
     "mes_inicio_preventa": 6,
@@ -36,20 +39,20 @@
     "tasa_exigida": 0.2
   },
   "indicadores": {
-    "van": 145597.81,
-    "van_proyecto": 16754.76,
-    "tir_proyecto": 0.205338,
-    "tir_capital": 0.268399,
+    "van": -46336.02,
+    "van_proyecto": -175179.07,
+    "tir_proyecto": 0.147187,
+    "tir_capital": 0.179668,
     "ingresos": 6143500.0,
-    "costo_total": 5057267.05,
-    "utilidad": 1086232.95,
-    "utilidad_sobre_costo": 0.214787,
-    "iue": 271558.24,
-    "utilidad_neta": 814674.72,
-    "exposicion_capital": 1190597.9,
-    "mes_exposicion_capital": 21,
-    "exposicion_proyecto": 2517423.58,
-    "mes_exposicion_proyecto": 25,
+    "costo_total": 5361278.25,
+    "utilidad": 782221.75,
+    "utilidad_sobre_costo": 0.145902,
+    "iue": 195555.44,
+    "utilidad_neta": 586666.32,
+    "exposicion_capital": 1411363.48,
+    "mes_exposicion_capital": 22,
+    "exposicion_proyecto": 2795102.38,
+    "mes_exposicion_proyecto": 26,
     "tope_credito": 1635360.0,
     "deuda_maxima": 1635360.0,
     "intereses": 176693.85,
@@ -61,40 +64,46 @@
     "mes_cierre": 35
   },
   "precio_maximo": {
-    "con_credito": 820667.27,
-    "sin_credito": 669639.64,
+    "con_credito": 597774.72,
+    "sin_credito": 452555.85,
     "metodo": "cerrado",
-    "por_m2_de_lote": 512.92,
-    "incidencia_sobre_ventas": 0.133583,
-    "holgura_contra_el_pedido": 170667.27,
-    "conviene_al_precio_pedido": true
+    "por_m2_de_lote": 373.61,
+    "incidencia_sobre_ventas": 0.097302,
+    "holgura_contra_el_pedido": -52225.28,
+    "conviene_al_precio_pedido": false
   },
   "equilibrio": {
-    "precio_m2": 1336.08,
-    "cambio_relativo": -0.049072
+    "precio_m2": 1426.97,
+    "cambio_relativo": 0.015617
+  },
+  "costos_agregados": {
+    "sin_costos_agregados": 820667.27,
+    "imprevistos_pct": 703619.29,
+    "supervision_pct": 621685.71,
+    "gastos_compra_pct": 597774.72
   },
   "linea_base": {
     "incidencia": 0.15,
     "precio_regla": 921525.0,
-    "precio_modelo": 820667.27,
-    "van_con_la_regla": -86042.66,
-    "tir_capital_con_la_regla": 0.166782,
+    "precio_modelo": 597774.72,
+    "van_con_la_regla": -287242.1,
+    "tir_capital_con_la_regla": 0.095768,
     "mes_cobro_medio": 22.25
   },
   "riesgo": {
     "simulaciones": 10000,
-    "prob_van_negativo": 0.3765,
-    "error_prob_van_negativo": 0.001688,
-    "prob_perdida": 0.0216,
-    "van_medio": 96989.91,
-    "valor_en_riesgo_5": -529584.58,
+    "prob_van_negativo": 0.5862,
+    "error_prob_van_negativo": 0.00431,
+    "prob_perdida": 0.0838,
+    "van_medio": -98818.46,
+    "valor_en_riesgo_5": -755870.29,
     "precio_terreno_confianza": {
-      "50": 784685.29,
-      "60": 680004.5,
-      "70": 559175.8,
-      "80": 418336.68,
-      "90": 224118.03,
-      "95": 52952.86
+      "50": 563561.76,
+      "60": 460343.58,
+      "70": 342552.33,
+      "80": 207467.77,
+      "90": 18194.36,
+      "95": -150292.52
     },
     "tasa_credito_indiferencia": 0.232843
   }

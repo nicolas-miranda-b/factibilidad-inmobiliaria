@@ -5,13 +5,16 @@ from __future__ import annotations
 import itertools
 import math
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
 from inmobiliario.config import (
+    DESCRIPCIONES,
     ESCENARIOS,
     M2_VENDIBLES,
     PRECIO_M2_PROMEDIO,
+    ROTULO_TRABAJO,
     TIPOLOGIAS,
     UNIDADES,
     Escenario,
@@ -70,7 +73,7 @@ def test_caso_b_indicadores_a_mano() -> None:
     assert i.mes_exposicion_capital == EXPOSICION_B[1]
     assert i.cobertura_minima == pytest.approx(COBERTURA_MINIMA_B[0])
     assert i.mes_cobertura_minima == COBERTURA_MINIMA_B[1]
-    assert i.utilidad == pytest.approx(476.0 - 6.0)
+    assert i.utilidad == pytest.approx(396.0 - 6.0)
     # La TIR anula el VAN del flujo escrito a mano.
     assert i.tir_capital is not None
     r = (1 + i.tir_capital) ** (1 / 12) - 1
@@ -109,12 +112,16 @@ def test_la_suma_de_flujos_cuadra_con_los_totales(clave: str) -> None:
     assert sum(cobros) == pytest.approx(ingresos) == pytest.approx(i.ingresos) == pytest.approx(sum(f.contratos))
     assert sum(f.construccion) == pytest.approx(-costo_obra)
     assert sum(f.proyecto) == pytest.approx(-p.proyecto_pct * costo_obra)
+    assert sum(f.imprevistos) == pytest.approx(-p.imprevistos_pct * costo_obra)
+    assert sum(f.supervision) == pytest.approx(-p.supervision_pct * costo_obra)
+    assert f.gastos_compra[0] == sum(f.gastos_compra) == pytest.approx(-p.gastos_compra_pct * p.precio_terreno)
     assert sum(f.comisiones) == pytest.approx(-p.comision * ingresos)
     assert sum(f.it) == pytest.approx(-p.it * ingresos)
     meses_venta = i.mes_ultima_venta - p.mes_inicio_preventa + 1
     assert sum(f.marketing) == pytest.approx(-p.marketing_mes * meses_venta)
     assert sum(f.gastos_generales) == pytest.approx(-p.gastos_generales_mes * i.mes_cierre)
-    costos = p.precio_terreno + costo_obra * (1 + p.proyecto_pct) + (p.comision + p.it) * ingresos
+    costos = p.precio_terreno * (1 + p.gastos_compra_pct) + (p.comision + p.it) * ingresos
+    costos += costo_obra * (1 + p.proyecto_pct + p.imprevistos_pct + p.supervision_pct)
     costos += p.marketing_mes * meses_venta + p.gastos_generales_mes * i.mes_cierre
     assert i.costo_total == pytest.approx(costos + i.intereses)
     utilidad_sin_deuda = ingresos - costos
@@ -216,6 +223,24 @@ def test_la_preventa_cobra_anticipo_cuotas_y_saldo(parametros: Parametros) -> No
     assert f.escrituras[i.mes_entrega] == pytest.approx(saldo + f.contratos[i.mes_entrega])
 
 
+@pytest.mark.parametrize("clave", ["imprevistos_pct", "supervision_pct", "gastos_compra_pct"])
+def test_cada_costo_agregado_baja_el_van_y_no_toca_el_credito(clave: str, parametros: Parametros) -> None:
+    """Los tres son supuestos editables: en 0 desaparecen de los flujos y el crédito no cambia."""
+    cambio: dict[str, Any] = {clave: 0.0}
+    con, sin = flujos(parametros), flujos(replace(parametros, **cambio))
+    serie = clave.removesuffix("_pct")
+    assert sum(getattr(con, serie)) < 0 == sum(getattr(sin, serie))
+    assert con.indicadores.van < sin.indicadores.van
+    assert con.desembolsos == sin.desembolsos
+    assert con.saldo_deuda == sin.saldo_deuda
+
+
+def test_los_costos_agregados_van_rotulados_como_supuestos_de_trabajo() -> None:
+    assert "no un dato de mercado" in ROTULO_TRABAJO
+    rotulados = {clave for clave, (_, _, rotulo) in DESCRIPCIONES.items() if rotulo == ROTULO_TRABAJO}
+    assert rotulados == {"imprevistos_pct", "supervision_pct", "gastos_compra_pct"}
+
+
 def test_sin_preventa_todo_se_cobra_contra_entrega() -> None:
     f = flujos(_caso("contra_entrega"))
     assert sum(f.anticipos) == 0.0
@@ -248,6 +273,9 @@ def test_determinismo(parametros: Parametros) -> None:
         {"mes_inicio_preventa": 0},
         {"anticipo": 0.8, "cuotas_avance": 0.3},
         {"iue": 1.2},
+        {"imprevistos_pct": -0.05},
+        {"supervision_pct": 1.0},
+        {"gastos_compra_pct": -0.01},
         {"tasa_exigida": -1.0},
         {"unidades": 0},
     ],

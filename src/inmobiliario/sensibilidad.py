@@ -4,8 +4,10 @@
   lenta, costo de obra +15 %, tasa del crédito +3 pp y las cuatro juntas. Para cada uno, el VAN,
   las TIR y el precio máximo del terreno.
 * **Quiebres**: cuánto tiene que moverse cada variable, sola, para que el VAN del capital cruce
-  cero. Se recorre la variable desde el caso base en el sentido adverso, en tramos, hasta el
-  primer tramo en que el VAN cambia de signo, y ahí se biseca (el VAN no tiene por qué ser
+  cero. Se recorre la variable desde el caso base, en tramos, hasta el primer tramo en que el VAN
+  cambia de signo, y ahí se biseca. Si el proyecto conviene, se recorre en el sentido adverso (qué lo
+  haría rechazar); si ya no conviene, en el favorable (qué haría falta para que convenga). El sentido
+  sale del signo del VAN del caso base (el VAN no tiene por qué ser
   lineal: la absorción y el precio mueven el calendario, el crédito y el IUE). Las variables de
   meses se recorren de a un mes.
 * **Tornado**: el VAN con cada variable en su valor bajo y en su valor alto.
@@ -86,6 +88,16 @@ class Quiebre:
     van_base: float
 
     @property
+    def favorable(self) -> bool:
+        """El caso base no conviene: el quiebre es cuánto tendría que mejorar la variable."""
+        return self.van_base < 0
+
+    @property
+    def limite(self) -> float:
+        """Hasta dónde se buscó el cruce, en la unidad de la variable."""
+        return self.variable.limite_favorable if self.favorable else self.variable.limite
+
+    @property
     def cambio(self) -> float | None:
         """En la unidad de la variable (meses, USD por m², fracción)."""
         return None if self.valor is None else self.valor - self.base
@@ -96,30 +108,39 @@ class Quiebre:
 
 
 def quiebre(p: Parametros, v: Variable, pasos: int) -> Quiebre:
+    """El primer cruce por cero desde el caso base: hacia lo adverso si conviene, hacia lo favorable si no."""
     base = float(getattr(p, v.clave))
     van_base = van_con(p, v, base)
-    if van_base <= 0:  # ya se rechaza en el caso base
+    if van_base == 0:  # el caso base ya está en el quiebre
         return Quiebre(v, base, base, van_base)
+    conviene = van_base > 0
+    sentido = v.sentido if conviene else -v.sentido
+    limite = v.limite if conviene else v.limite_favorable
+
+    def cruzo(valor: float) -> bool:
+        van = van_con(p, v, valor)
+        return van < 0 if conviene else van >= 0
+
     if v.entera:
-        valor = base + v.sentido
-        while (valor - v.limite) * v.sentido <= 0:
-            if van_con(p, v, valor) < 0:
+        valor = base + sentido
+        while (valor - limite) * sentido <= 0:
+            if cruzo(valor):
                 return Quiebre(v, base, valor, van_base)
-            valor += v.sentido
+            valor += sentido
         return Quiebre(v, base, None, van_base)
-    paso = (v.limite - base) / pasos
+    paso = (limite - base) / pasos
     anterior = base
     for k in range(1, pasos + 1):
         actual = base + k * paso
-        if van_con(p, v, actual) < 0:
-            bajo, alto = anterior, actual  # VAN > 0 en «bajo», < 0 en «alto»
+        if cruzo(actual):
+            antes, despues = anterior, actual  # el VAN cambia de signo entre los dos
             for _ in range(ITERACIONES):
-                medio = (bajo + alto) / 2
-                if van_con(p, v, medio) > 0:
-                    bajo = medio
+                medio = (antes + despues) / 2
+                if cruzo(medio):
+                    despues = medio
                 else:
-                    alto = medio
-            return Quiebre(v, base, (bajo + alto) / 2, van_base)
+                    antes = medio
+            return Quiebre(v, base, (antes + despues) / 2, van_base)
         anterior = actual
     return Quiebre(v, base, None, van_base)
 

@@ -126,7 +126,7 @@ def test_las_formulas_apuntan_a_su_columna(tmp_path: Path) -> None:
     columnas = _columnas(dict.fromkeys([*Parametros.__dataclass_fields__, *(d.clave for d in DERIVADOS)], "X"), 2, 3)
     assert [c.encabezado for c in columnas] == [encabezados[letras(columnas)[c.clave]] for c in columnas]
     # Las letras escritas a mano en las fórmulas son las de letras(): por ejemplo, el flujo del
-    # capital (AE) suma operativo (T), desembolso (AA), interés pagado (Z), repago (AB) e IUE (AD).
+    # capital (AH) suma operativo (W), desembolso (AD), interés pagado (AC), repago (AE) e IUE (AG).
     letra = letras(columnas)
     formula = hoja[f"{letra['flujo_capital']}5"].value
     for clave in ("operativo", "desembolsos", "intereses_pagados", "repagos", "iue"):

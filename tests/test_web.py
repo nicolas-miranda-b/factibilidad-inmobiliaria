@@ -131,6 +131,16 @@ def test_veredicto_en_el_json(datos: dict[str, Any], resultado: Resultado) -> No
     assert escalones["confianza"]["prob"] == pytest.approx(0.8, abs=2e-4)
 
 
+def test_costos_agregados_y_quiebres_en_el_json(datos: dict[str, Any], resultado: Resultado) -> None:
+    pasos = datos["costos_agregados"]
+    assert pasos[0]["clave"] == "sin_costos_agregados"
+    assert pasos[-1]["precio"] == round(resultado.precio_maximo.precio)
+    # El quiebre dice si es lo que haría falta (el caso base no conviene) y hasta dónde se buscó.
+    for q, r in zip(datos["quiebres"], resultado.quiebres, strict=True):
+        assert q["favorable"] == (not resultado.conviene)
+        assert q["limite"] == r.limite
+
+
 def test_el_readme_documenta_cada_clave(datos: dict[str, object]) -> None:
     readme = (RAIZ / "README.md").read_text(encoding="utf-8")
     seccion = readme.split("## Para el desarrollador de la página", 1)[1].split("\n## ", 1)[0]

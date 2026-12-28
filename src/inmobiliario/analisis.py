@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from inmobiliario.config import Caso, Escenario
 from inmobiliario.decision import EstructuraCapital, Mapa, Tramo, cascada, estructura_capital, mapa_decision
 from inmobiliario.flujos import FlujosMensuales, PrecioMaximo, flujos, precio_maximo_terreno
-from inmobiliario.linea_base import LineaBase, linea_base
+from inmobiliario.linea_base import LineaBase, Paso, costos_agregados, linea_base
 from inmobiliario.riesgo import Riesgo, prob_conviene, simular
 from inmobiliario.sensibilidad import (
     BarraTornado,
@@ -66,6 +66,7 @@ class Resultado:
     quiebres: tuple[Quiebre, ...]  # del más cercano al más lejano
     tornado: tuple[BarraTornado, ...]  # de la barra más ancha a la más angosta
     linea_base: LineaBase
+    costos_agregados: tuple[Paso, ...]  # el precio máximo sin imprevistos, supervisión ni gastos de compra, y con ellos
     riesgo: Riesgo  # Monte Carlo al precio pedido
     sensibilidad_global: tuple[SensibilidadGlobal, ...]  # índices de Sobol, del mayor total al menor
     mapa: Mapa  # precio de venta × costo de obra
@@ -135,6 +136,7 @@ def _analizar(caso: Caso) -> Resultado:
         quiebres=tuple(quiebres(p, a.variables, a.pasos_quiebre)),
         tornado=tuple(tornado(p, a.variables)),
         linea_base=linea_base(p, a.incidencia_regla, a.tasas_curva, lenta),
+        costos_agregados=costos_agregados(p),
         riesgo=riesgo,
         sensibilidad_global=sensibilidad_global(p, a.riesgo),
         mapa=mapa_decision(p, a.riesgo),
