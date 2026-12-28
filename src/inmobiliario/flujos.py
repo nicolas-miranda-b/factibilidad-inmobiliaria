@@ -34,7 +34,9 @@ class Indicadores:
     tir_proyecto: float | None
     tir_capital: float | None
     ingresos: float  # suma de los contratos firmados (= lo cobrado)
-    costo_total: float  # terreno, proyecto, obra, comisiones, marketing, gastos, IT e intereses
+    # Terreno y gastos de compra, proyecto, obra, imprevistos, supervisión, comisiones, marketing, gastos, IT e
+    # intereses.
+    costo_total: float
     utilidad: float  # ingresos − costo total, antes del IUE
     utilidad_sobre_costo: float
     iue: float  # lo que se paga de IUE (con el crédito: los intereses se descuentan)
@@ -65,8 +67,11 @@ class FlujosMensuales:
     contratos: list[float]  # valor de lo firmado en el mes
     # Flujos del proyecto (+ entra, − sale)
     terreno: list[float]
+    gastos_compra: list[float]  # escritura, impuestos y trámites de la compra del lote
     proyecto: list[float]
     construccion: list[float]
+    imprevistos: list[float]
+    supervision: list[float]
     anticipos: list[float]
     cuotas: list[float]
     escrituras: list[float]
@@ -144,14 +149,18 @@ def flujos(p: Parametros, calcular_tir: bool = True) -> FlujosMensuales:
     meses = list(range(n))
     cero = [0.0] * n
 
-    # 2. Terreno (mes 0), proyecto y permisos (parejo en los meses 1 a meses_proyecto).
+    # 2. Terreno y sus gastos de compra (mes 0), proyecto y permisos (parejo en los meses 1 a meses_proyecto).
     costo_obra = p.m2_construidos * p.costo_obra_m2
     terreno = [-p.precio_terreno if t == 0 else 0.0 for t in meses]
+    gastos_compra = [p.gastos_compra_pct * terreno[t] for t in meses]
     proyecto = [-p.proyecto_pct * costo_obra / p.meses_proyecto if 1 <= t <= p.meses_proyecto else 0.0 for t in meses]
 
-    # 3. Obra según la curva en S: lo que avanza cada mes por el costo total.
+    # 3. Obra según la curva en S: lo que avanza cada mes por el costo total. Los imprevistos y la supervisión
+    #    van con el avance, sobre el costo de obra.
     avance = [curva_s((t - p.meses_proyecto) / p.meses_obra) for t in meses]
     construccion = [-costo_obra * (avance[t] - (avance[t - 1] if t > 0 else 0.0)) for t in meses]
+    imprevistos = [p.imprevistos_pct * construccion[t] for t in meses]
+    supervision = [p.supervision_pct * construccion[t] for t in meses]
 
     # 4. Ventas: `absorcion` unidades por mes desde la preventa; el último mes, lo que queda.
     vendidas = list(cero)
@@ -190,7 +199,17 @@ def flujos(p: Parametros, calcular_tir: bool = True) -> FlujosMensuales:
     gastos = [-p.gastos_generales_mes if 1 <= t <= cierre else 0.0 for t in meses]
     it = [-p.it * cobros[t] for t in meses]
     operativo = [
-        terreno[t] + proyecto[t] + construccion[t] + cobros[t] + comisiones[t] + marketing[t] + gastos[t] + it[t]
+        terreno[t]
+        + gastos_compra[t]
+        + proyecto[t]
+        + construccion[t]
+        + imprevistos[t]
+        + supervision[t]
+        + cobros[t]
+        + comisiones[t]
+        + marketing[t]
+        + gastos[t]
+        + it[t]
         for t in meses
     ]
 
@@ -202,7 +221,8 @@ def flujos(p: Parametros, calcular_tir: bool = True) -> FlujosMensuales:
     # 8. Crédito constructor. Cada mes, en orden: interés sobre el saldo del mes anterior
     #    (capitalizado mientras entre en el tope; el resto se paga), desembolso de la parte
     #    financiada del avance (hasta el tope) y repago con las escrituras; en el vencimiento o
-    #    en el cierre, lo que quede. El saldo nunca pasa el tope.
+    #    en el cierre, lo que quede. El saldo nunca pasa el tope. El tope y los desembolsos son sobre el
+    #    costo de obra: los imprevistos, la supervisión y los gastos de compra los pone el capital.
     tope = p.credito_pct * costo_obra
     vencimiento = min(entrega + p.meses_repago, cierre)
     desembolsos, intereses, capitalizados = list(cero), list(cero), list(cero)
@@ -274,8 +294,11 @@ def flujos(p: Parametros, calcular_tir: bool = True) -> FlujosMensuales:
         unidades_vendidas=vendidas,
         contratos=contratos,
         terreno=terreno,
+        gastos_compra=gastos_compra,
         proyecto=proyecto,
         construccion=construccion,
+        imprevistos=imprevistos,
+        supervision=supervision,
         anticipos=anticipos,
         cuotas=cuotas,
         escrituras=escrituras,
@@ -324,16 +347,17 @@ def precio_maximo_terreno(p: Parametros, base: FlujosMensuales | None = None) ->
     ``base`` son los flujos de ``p`` si ya están calculados (ahorra una evaluación en las
     simulaciones); si no, se calculan acá.
 
-    El terreno se paga en el mes 0, así que el VAN baja USD 1 por cada dólar de precio, menos lo
-    que ese dólar ahorra de IUE al cierre si la utilidad es positiva:
-    ∂VAN/∂precio = −(1 − IUE · d), con d = (1 + r)^−cierre. El crédito no depende del terreno (el
+    Es lo que recibe el vendedor: los gastos de compra (``g`` por dólar de precio) van aparte y los paga el
+    comprador. El terreno y sus gastos se pagan en el mes 0, así que cada dólar de precio baja el VAN
+    ``1 + g``, menos lo que eso ahorra de IUE al cierre si la utilidad es positiva:
+    ∂VAN/∂precio = −(1 + g)(1 − IUE · d), con d = (1 + r)^−cierre. El crédito no depende del terreno (el
     banco financia la obra), así que no cambia la pendiente. Con esa recta el precio es cerrado:
-    precio* = precio + VAN / (1 − IUE · d). Si en el camino la utilidad cambia de signo, el IUE
+    precio* = precio + VAN / ((1 + g)(1 − IUE · d)). Si en el camino la utilidad cambia de signo, el IUE
     deja de bajar con el precio y la recta cambia de pendiente: entonces se usa bisección.
     """
     ind = (base or flujos(p, calcular_tir=False)).indicadores
     d = (1 + tasa_mensual(p.tasa_exigida)) ** -ind.mes_cierre
-    pendiente = 1 - (p.iue * d if ind.utilidad > 0 else 0.0)
+    pendiente = (1 + p.gastos_compra_pct) * (1 - (p.iue * d if ind.utilidad > 0 else 0.0))
     candidato = p.precio_terreno + ind.van / pendiente
     van_candidato = _van_con_terreno(p, candidato)
     if abs(van_candidato) <= TOLERANCIA_VAN:

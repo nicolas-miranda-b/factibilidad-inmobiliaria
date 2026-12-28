@@ -70,6 +70,9 @@ class Parametros:
     # Costos
     costo_obra_m2: float = 480.0  # USD por m² construido: obra gruesa, fina e instalaciones
     proyecto_pct: float = 0.06  # proyecto, estudios y permisos, en fracción del costo de obra
+    imprevistos_pct: float = 0.05  # imprevistos de obra, en fracción del costo de obra; se gastan con el avance
+    supervision_pct: float = 0.035  # supervisión y dirección de obra, en fracción del costo de obra; con el avance
+    gastos_compra_pct: float = 0.04  # escritura, impuesto a la transferencia y otros, sobre el precio del lote (mes 0)
     meses_proyecto: int = 6  # meses 1 a 6; la obra empieza en el 7
     meses_obra: int = 24  # avance según una curva en S
     # Ventas
@@ -109,6 +112,9 @@ class Parametros:
         fracciones = (self.descuento_preventa, self.comision, self.it, self.iue, self.credito_pct)
         if any(not 0 <= f < 1 for f in fracciones) or not 0 <= self.repago_escrituras <= 1:
             raise ValueError("descuento, comisión, impuestos, crédito y repago son fracciones entre 0 y 1")
+        costos = (self.proyecto_pct, self.imprevistos_pct, self.supervision_pct, self.gastos_compra_pct)
+        if any(not 0 <= f < 1 for f in costos):
+            raise ValueError("proyecto, imprevistos, supervisión y gastos de compra son fracciones entre 0 y 1")
         if self.tasa_exigida <= -1 or self.tasa_credito < 0:
             raise ValueError("la tasa exigida tiene que ser mayor que −100 % y la del crédito no negativa")
 
@@ -116,6 +122,7 @@ class Parametros:
 ROTULO_IMPUESTO = "simplificación: el tratamiento real lo define el contador"
 ROTULO_DECISION = "decisión del desarrollador (supuesto)"
 ROTULO_DERIVADO = "sale de la mezcla de tipologías"
+ROTULO_TRABAJO = "supuesto de trabajo: un punto de partida, no un dato de mercado"
 
 # Cada parámetro: nombre para leer, unidad y rótulo (qué tipo de cifra es). En el orden de Parametros.
 DESCRIPCIONES: dict[str, tuple[str, str, str]] = {
@@ -127,6 +134,17 @@ DESCRIPCIONES: dict[str, tuple[str, str, str]] = {
     "precio_m2": ("Precio de lista promedio", "USD por m² vendible", ROTULO_SUPUESTO),
     "costo_obra_m2": ("Costo de obra (gruesa, fina e instalaciones)", "USD por m² construido", ROTULO_SUPUESTO),
     "proyecto_pct": ("Proyecto, estudios y permisos", "fracción del costo de obra", ROTULO_SUPUESTO),
+    "imprevistos_pct": ("Imprevistos de obra, según el avance", "fracción del costo de obra", ROTULO_TRABAJO),
+    "supervision_pct": (
+        "Supervisión y dirección de obra, según el avance",
+        "fracción del costo de obra",
+        ROTULO_TRABAJO,
+    ),
+    "gastos_compra_pct": (
+        "Gastos de compra del lote (escritura, impuestos y trámites), en el mes 0",
+        "fracción del precio del terreno",
+        ROTULO_TRABAJO,
+    ),
     "meses_proyecto": ("Meses de proyecto y permisos (del mes 1)", "meses", ROTULO_SUPUESTO),
     "meses_obra": ("Plazo de obra (curva en S)", "meses", ROTULO_SUPUESTO),
     "mes_inicio_preventa": ("Mes en que empieza la preventa", "mes", ROTULO_SUPUESTO),
@@ -190,8 +208,9 @@ class Variable:
 
     ``sentido`` es hacia dónde empeora el VAN: −1 si baja (precio, absorción), +1 si sube (costo,
     tasas, plazos). El tornado la mueve ``± rango`` (en fracción si ``relativo``; si no, en la
-    unidad de la variable). El quiebre se busca desde el caso base en el sentido adverso hasta
-    ``limite`` (en la unidad de la variable).
+    unidad de la variable). El quiebre se busca desde el caso base: en el sentido adverso, hasta
+    ``limite``, si el proyecto conviene; y en el favorable, hasta ``limite_favorable``, si ya no conviene
+    (los dos, en la unidad de la variable).
     """
 
     clave: str  # el campo de Parametros
@@ -201,20 +220,21 @@ class Variable:
     rango: float
     relativo: bool
     limite: float
+    limite_favorable: float
     entera: bool = False
 
 
 # El precio de venta y el costo de obra se mueven el mismo ±10 % en el tornado, para que sus barras se
 # puedan comparar (el escenario de costo, en cambio, usa +15 %: la obra se pasa más de lo que baja el precio).
 VARIABLES: tuple[Variable, ...] = (
-    Variable("precio_m2", "Precio de venta", "USD por m² vendible", -1, 0.10, True, 400.0),
-    Variable("absorcion", "Absorción", "unidades por mes", -1, 0.30, True, 0.2),
-    Variable("costo_obra_m2", "Costo de obra", "USD por m² construido", +1, 0.10, True, 1_500.0),
-    Variable("meses_obra", "Plazo de obra", "meses", +1, 4.0, False, 72.0, entera=True),
-    Variable("mes_inicio_preventa", "Inicio de la preventa", "mes", +1, 3.0, False, 60.0, entera=True),
-    Variable("descuento_preventa", "Descuento de preventa", "fracción de la lista", +1, 0.05, False, 0.60),
-    Variable("tasa_credito", "Tasa del crédito", "anual", +1, 0.03, False, 0.80),
-    Variable("tasa_exigida", "Tasa exigida al capital", "anual", +1, 0.03, False, 2.00),
+    Variable("precio_m2", "Precio de venta", "USD por m² vendible", -1, 0.10, True, 400.0, 4_000.0),
+    Variable("absorcion", "Absorción", "unidades por mes", -1, 0.30, True, 0.2, 20.0),
+    Variable("costo_obra_m2", "Costo de obra", "USD por m² construido", +1, 0.10, True, 1_500.0, 50.0),
+    Variable("meses_obra", "Plazo de obra", "meses", +1, 4.0, False, 72.0, 6.0, entera=True),
+    Variable("mes_inicio_preventa", "Inicio de la preventa", "mes", +1, 3.0, False, 60.0, 1.0, entera=True),
+    Variable("descuento_preventa", "Descuento de preventa", "fracción de la lista", +1, 0.05, False, 0.60, 0.0),
+    Variable("tasa_credito", "Tasa del crédito", "anual", +1, 0.03, False, 0.80, 0.0),
+    Variable("tasa_exigida", "Tasa exigida al capital", "anual", +1, 0.03, False, 2.00, 0.0),
 )
 
 

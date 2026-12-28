@@ -48,10 +48,10 @@ def test_la_biseccion_cuando_la_utilidad_cambia_de_signo(parametros: Parametros)
 
 
 def test_el_van_es_lineal_en_el_precio_del_terreno(parametros: Parametros) -> None:
-    """Mientras la utilidad es positiva, la pendiente es −(1 − IUE · d), d = (1 + r)^−cierre."""
+    """Mientras la utilidad es positiva, la pendiente es −(1 + g)(1 − IUE · d), d = (1 + r)^−cierre."""
     ind = flujos(parametros).indicadores
     r = (1 + parametros.tasa_exigida) ** (1 / 12) - 1
-    pendiente = -(1 - parametros.iue * (1 + r) ** -ind.mes_cierre)
+    pendiente = -(1 + parametros.gastos_compra_pct) * (1 - parametros.iue * (1 + r) ** -ind.mes_cierre)
     for precio in (0.0, 300_000.0, 900_000.0):
         esperado = ind.van + pendiente * (precio - parametros.precio_terreno)
         assert _van_con(parametros, precio) == pytest.approx(esperado, abs=1e-6)
@@ -85,8 +85,20 @@ def test_sin_credito_es_el_flujo_del_proyecto(parametros: Parametros, resultado:
 
 
 def test_la_respuesta_del_readme(resultado: Resultado, parametros: Parametros) -> None:
-    """El caso base: conviene al precio pedido, con holgura, y la regla paga de más."""
-    assert resultado.conviene
-    assert resultado.precio_maximo.precio > parametros.precio_terreno
+    """El caso base: al precio pedido no conviene, porque pasa el máximo, y la regla paga todavía más."""
+    assert not resultado.conviene
+    assert resultado.precio_maximo.precio < parametros.precio_terreno
     assert resultado.holgura == pytest.approx(resultado.precio_maximo.precio - parametros.precio_terreno)
     assert resultado.linea_base.precio_regla > resultado.precio_maximo.precio
+
+
+def test_los_costos_agregados_dan_vuelta_el_veredicto(resultado: Resultado, parametros: Parametros) -> None:
+    """La cadena va del precio sin los tres costos (el del caso anterior) al del modelo, de a uno."""
+    pasos = resultado.costos_agregados
+    claves = ["imprevistos_pct", "supervision_pct", "gastos_compra_pct"]
+    assert [x.clave for x in pasos] == ["sin_costos_agregados", *claves]
+    sin = replace(parametros, imprevistos_pct=0.0, supervision_pct=0.0, gastos_compra_pct=0.0)
+    assert pasos[0].precio == precio_maximo_terreno(sin).precio == pytest.approx(820_667.27, abs=0.01)
+    assert pasos[-1].precio == pytest.approx(resultado.precio_maximo.precio)
+    assert all(x.cambio < 0 for x in pasos[1:])
+    assert flujos(sin).indicadores.van > 0 > resultado.base.indicadores.van

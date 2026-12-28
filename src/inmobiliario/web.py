@@ -14,7 +14,9 @@ el VAN, las TIR y el precio máximo del terreno con un port a TypeScript de
   Monte Carlo, los índices de Sobol, la grilla precio × costo con su frontera, el precio máximo según
   el crédito y la cascada del precio máximo (claves nuevas: las de antes no cambian);
 * ``veredicto``: la recomendación en tres escalones (equilibrio del caso base, precio pedido y precio
-  con la confianza exigida), cada uno con su probabilidad de llegar a la tasa exigida (clave nueva).
+  con la confianza exigida), cada uno con su probabilidad de llegar a la tasa exigida (clave nueva);
+* ``costos_agregados``: el precio máximo sin imprevistos, supervisión ni gastos de compra, y al sumarlos
+  de a uno (clave nueva).
 
 La forma exacta está en el README («Para el desarrollador de la página»).
 """
@@ -59,6 +61,7 @@ CLAVES = (
     "estructura_capital",
     "cascada",
     "veredicto",
+    "costos_agregados",
 )
 # Hasta dónde tiene que coincidir el port con Python en los casos de prueba.
 TOLERANCIAS = {"usd": 0.01, "tir": 1e-8}
@@ -333,7 +336,8 @@ def inmobiliario_json(res: Resultado) -> dict[str, Any]:
             "quiebre": redondeo(q.valor, 6),
             "cambio": redondeo(q.cambio, 6),
             "cambio_relativo": redondeo(q.cambio_relativo, 6),
-            "limite": q.variable.limite,
+            "favorable": q.favorable,
+            "limite": q.limite,
         }
         for q in res.quiebres
     ]
@@ -421,6 +425,10 @@ def inmobiliario_json(res: Resultado) -> dict[str, Any]:
         "estructura_capital": capital_json(res),
         "cascada": [{"clave": x.clave, "nombre": x.nombre, "valor": round(x.valor, 2)} for x in res.cascada],
         "veredicto": veredicto_json(res),
+        "costos_agregados": [
+            {"clave": x.clave, "nombre": x.nombre, "precio": _usd(x.precio), "cambio": _usd(x.cambio)}
+            for x in res.costos_agregados
+        ],
     }
 
 

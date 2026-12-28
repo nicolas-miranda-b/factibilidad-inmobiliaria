@@ -159,7 +159,8 @@ def test_abanico_ordenado_y_desde_el_terreno(chica: Riesgo, parametros: Parametr
     for t in a.meses:
         valores = [a.cuantiles[q][t] for q in sorted(a.cuantiles)]
         assert valores == sorted(valores)
-    assert a.cuantiles[0.5][0] == pytest.approx(-parametros.precio_terreno)
+    compra = parametros.precio_terreno * (1 + parametros.gastos_compra_pct)
+    assert a.cuantiles[0.5][0] == pytest.approx(-compra)
     # El mínimo de la caja acumulada de cada corrida es su exposición.
     for c in chica.corridas[:50]:
         assert -min(c.caja) == pytest.approx(c.exposicion)

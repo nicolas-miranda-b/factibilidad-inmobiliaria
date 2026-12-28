@@ -4,7 +4,7 @@
 
 Un caso de decisión, no solo una planilla: un desarrollador evalúa comprar un lote en Santa Cruz de
 la Sierra (Bolivia) para un edificio de unos 60 departamentos y quiere saber **cuánto puede pagar sin
-que su capital rinda menos de lo que exige**, **qué lo haría rechazar** y **con qué probabilidad
+que su capital rinda menos de lo que exige**, **qué cambiaría la respuesta** y **con qué probabilidad
 sale bien**. El modelo arma el flujo de caja mes a mes, resuelve el precio máximo del terreno, lo
 pone a prueba con escenarios, quiebres, una simulación de Monte Carlo con variables correlacionadas
 e índices de Sobol, y lo contrasta con una regla del mercado y con una planilla de Excel que da lo
@@ -13,12 +13,13 @@ mismo, celda por celda.
 <!-- cifras-titular:inicio -->
 | | |
 |---|---:|
-| **Veredicto: al precio pedido conviene en el caso base, no con 80 % de confianza** (probabilidad de llegar a la tasa exigida pagando cada precio, 10.000 simulaciones) | equilibrio USD 820.667: 46 % · pedido USD 650.000: 62 % (31 % con rangos asimétricos) · **USD 418.337: 80 %** |
-| **Precio máximo del lote en el caso base** (VAN del capital = 0 a 20 %) | **USD 820.667** |
-| Al precio pedido (USD 650.000): VAN y TIR del capital en el caso base | USD 145.598 · 26,8 % |
-| Lo que más pesa en el VAN (índices de Sobol) | precio de venta 52 %, costo de obra 26 % |
-| Quiebres más cercanos (una variable a la vez) | precio de venta −4,9 % · costo de obra +7,2 % |
-| La regla del 15 % de las ventas | paga USD 100.858 de más |
+| **Veredicto: al precio pedido no conviene ni en el caso base** (probabilidad de llegar a la tasa exigida pagando cada precio, 10.000 simulaciones) | equilibrio USD 597.775: 46 % · pedido USD 650.000: 41 % (8 % con rangos asimétricos) · **USD 207.468: 80 %** |
+| **Precio máximo del lote en el caso base** (VAN del capital = 0 a 20 %) | **USD 597.775** |
+| Al precio pedido (USD 650.000): VAN y TIR del capital en el caso base | −USD 46.336 · 18,0 % |
+| Lo que más pesa en el VAN (índices de Sobol) | precio de venta 50 %, costo de obra 29 % |
+| Lo que haría falta para que convenga (una variable a la vez) | precio de venta +1,6 % · costo de obra −2,1 % |
+| Sin imprevistos, supervisión ni gastos de compra (los tres, supuestos de trabajo), el precio máximo sería | USD 820.667 |
+| La regla del 15 % de las ventas | paga USD 323.750 de más |
 <!-- cifras-titular:fin -->
 
 ![Probabilidad de llegar a la tasa exigida según lo que se pague por el lote](docs/img/confianza.png)
@@ -34,8 +35,8 @@ mismo, celda por celda.
 desde la compra del lote (mes 0) hasta el cierre; tasas anuales.
 
 **In English.** A residual land valuation for a 60-unit apartment building in Santa Cruz de la
-Sierra, Bolivia. Monthly cash flows in USD from the land purchase: permits, an S-curve construction
-schedule, presales with a discount, a down payment and installments tied to construction progress,
+Sierra, Bolivia. Monthly cash flows in USD from the land purchase and its closing costs: permits, an
+S-curve construction schedule with contingency and supervision, presales with a discount, a down payment and installments tied to construction progress,
 sales at an absorption pace, commissions, overheads, simplified Bolivian taxes (IT on collections,
 IUE on profit) and a construction loan drawn with progress and repaid from closings. The maximum
 land price is the one at which the equity NPV at the required return is zero, solved in closed
@@ -47,7 +48,7 @@ formulas reproduces it cell by cell.
 `make reproducir` regenerates every number, sentence and figure below. Every input is an assumption.
 
 <!-- cifras-ingles:inicio -->
-**Answer** (every figure is an assumption; USD, monthly cash flows): **USD 820,000 is the base-case break-even price, not the bid** (USD 820,667 under these assumptions; USD 513 per m² of land, 13.4 % of sales): if everything goes as in the base case, the developer's equity earns exactly its 20 % hurdle, but paying it meets the hurdle in 46 % of 10,000 correlated Monte Carlo draws (price, cost, absorption, schedule, loan rate). At the seller's asking price (USD 650,000) the deal works in the base case (equity NPV USD 145,598, equity IRR 26.8 %, unlevered project IRR 20.5 %, peak equity USD 1,190,598) and meets the hurdle in 62 % of the draws (31 % if the ranges are skewed to the downside). A buyer who wants 80 % confidence should pay no more than about USD 420,000: negotiate down, or first lock in sale prices and construction costs, which explain 52 % and 26 % of the NPV variance (Sobol indices; interactions are small). In the base case the deal is rejected if sale prices drop 4.9 % or construction costs rise 7.2 %; 3 of the 4 single adverse scenarios turn the NPV negative. The market rule of thumb (land = 15 % of sales) would pay USD 921,525, USD 100,858 more than the model: it ignores the time between paying for the land and collecting the sales, the absorption pace and the construction loan. An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell.
+**Answer** (every figure is an assumption; USD, monthly cash flows): **USD 600,000 is the base-case break-even price, not the bid** (USD 597,775 under these assumptions; USD 374 per m² of land, 9.7 % of sales): if everything goes as in the base case, the developer's equity earns exactly its 20 % hurdle, but paying it meets the hurdle in 46 % of 10,000 correlated Monte Carlo draws (price, cost, absorption, schedule, loan rate). At the seller's asking price (USD 650,000) the deal does not work in the base case (equity NPV −USD 46,336, equity IRR 18.0 %, unlevered project IRR 14.7 %, peak equity USD 1,411,363) and meets the hurdle in 41 % of the draws (8 % if the ranges are skewed to the downside). A buyer who wants 80 % confidence should pay no more than about USD 210,000: do not buy at the asking price; negotiate down, and lock in sale prices and construction costs, which explain 50 % and 29 % of the NPV variance (Sobol indices; interactions are small). The deal would break even at the asking price if sale prices rise 1.6 % or construction costs drop 2.1 %. Site contingency, supervision and closing costs are working assumptions, not market data; without them the break-even would be USD 820,667. The market rule of thumb (land = 15 % of sales) would pay USD 921,525, USD 323,750 more than the model: it ignores the time between paying for the land and collecting the sales, the absorption pace and the construction loan. An Excel workbook written with live formulas (`=NPV`, `=IRR`) reproduces the model cell by cell.
 <!-- cifras-ingles:fin -->
 
 ## La pregunta
@@ -56,7 +57,7 @@ El dueño de un lote en un barrio residencial pide un precio. El desarrollador p
 un edificio de 60 departamentos y quiere saber dos cosas antes de ofertar:
 
 1. **¿Cuánto es lo máximo que puede pagar** sin que su capital rinda menos que lo que exige?
-2. **¿Qué tendría que pasar para que el proyecto no convenga?** El terreno es un residuo: lo que
+2. **¿Qué tendría que pasar para que la respuesta cambie?** El terreno es un residuo: lo que
    queda de las ventas después de la obra, los costos, los impuestos y el retorno del capital. Un
    cambio chico en el precio de venta o en el costo de obra mueve mucho lo que vale el lote.
 
@@ -67,31 +68,46 @@ Montos en **USD**, flujos **mensuales** desde la compra del lote (mes 0), tasas 
 
 **Cuánto pagar, en tres escalones.** Cada probabilidad es la fracción de las 10.000 simulaciones ([Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) en que el capital llega a la tasa exigida de 20 % pagando ese precio por el lote.
 
-1. **USD 820 mil es el precio de equilibrio del caso base, no un precio para ofertar** (USD 820.667 con estos supuestos; USD 513 por m² de lote; 13,4 % de las ventas). Si todo sale como en el caso base, con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual (el VAN del capital da 0); pagándolo, llega a la tasa exigida en 46 % de las simulaciones.
-2. **Al precio que pide el vendedor, USD 650.000, conviene en el caso base** (VAN del capital USD 145.598), y el capital llega a la tasa exigida en 62 % de las simulaciones; con rangos asimétricos (más para perder que para ganar), en 31 %: con esa forma lo más probable es no llegar (el precio con 50 % de confianza baja a USD 513.289, debajo del pedido).
-3. **Quien exija 80 % de confianza no debería pagar más de unos USD 420 mil** (USD 418.337 con estos supuestos; con rangos asimétricos, USD 260 mil).
+1. **USD 600 mil es el precio de equilibrio del caso base, no un precio para ofertar** (USD 597.775 con estos supuestos; USD 374 por m² de lote; 9,7 % de las ventas). Si todo sale como en el caso base, con ese precio el capital propio rinde exactamente la tasa exigida de 20 % anual (el VAN del capital da 0); pagándolo, llega a la tasa exigida en 46 % de las simulaciones. Es USD 52.225 menos de lo que pide el vendedor (8,0 %).
+2. **Al precio que pide el vendedor, USD 650.000, no conviene en el caso base** (VAN del capital −USD 46.336), y el capital llega a la tasa exigida en 41 % de las simulaciones; con rangos asimétricos (más para perder que para ganar), en 8 %.
+3. **Quien exija 80 % de confianza no debería pagar más de unos USD 210 mil** (USD 207.468 con estos supuestos; con rangos asimétricos, USD 40 mil).
 
-**Qué hacer.** Negociar a la baja: al precio pedido la confianza es 62 % y llega a 80 % recién en USD 420 mil. O, antes de firmar, cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora), que explican 52 % y 26 % de la varianza del VAN (índices de Sobol). La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 100.858 más que el equilibrio del modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
+**Qué hacer.** No comprar al precio pedido. Con estos supuestos el lote vale hasta USD 600 mil, y para tener 80 % de confianza, hasta USD 210 mil: ese es el rango para negociar. Antes de volver a la mesa, conviene cerrar el precio de venta (con la lista de edificios comparables o una preventa de prueba) y el costo de obra (con un contrato a precio cerrado con la constructora), que explican 50 % y 29 % de la varianza del VAN (índices de Sobol). La regla del mercado (el terreno vale el 15 % de las ventas) diría USD 921.525: USD 323.750 más que el equilibrio del modelo (ver [Línea base](#línea-base-la-incidencia-del-terreno)).
 
-**El caso base.** Al precio pedido, el VAN del capital a 20 % es USD 145.598; la TIR del capital propio, 26,8 %, y la del proyecto sin deuda, 20,5 %; la utilidad sobre costo, 21,5 %. La holgura hasta el equilibrio es de USD 170.667 (26,3 % sobre el pedido). Sin el crédito constructor el equilibrio sería USD 669.640, apenas por encima del pedido. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,0 %, el crédito ya no sumaría nada, y al precio pedido seguiría conviniendo (la TIR del capital es 26,8 %). El equilibrio es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, queda entre USD 460 mil (costo de obra +15 %) y USD 790 mil (tasa del crédito +3 pp).
+**El caso base.** Al precio pedido, el VAN del capital a 20 % es −USD 46.336; la TIR del capital propio, 18,0 %, y la del proyecto sin deuda, 14,7 %; la utilidad sobre costo, 14,6 %: el proyecto gana plata, pero menos que el 20 % anual que exige el capital. El precio pedido pasa el equilibrio en USD 52.225. Sin el crédito constructor el equilibrio sería USD 452.556. Esa diferencia supone que al capital se le exige el mismo 20 % con deuda que sin ella. Con deuda corre más riesgo: si se le exigiera 26,7 %, el crédito ya no sumaría nada. El equilibrio es una cifra tan firme como sus supuestos: con uno solo de los 4 escenarios adversos, queda entre USD 230 mil (costo de obra +15 %) y USD 570 mil (tasa del crédito +3 pp).
 
-**Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si el precio de venta baja 4,9 % (a USD 1.336 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 7,2 % más (USD 515 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). 3 de los 4 escenarios adversos, solos, lo hacen rechazar (todos menos el de tasa del crédito +3 pp); con los cuatro juntos el precio máximo es −USD 145.523 (ni regalado alcanza la tasa exigida).
+**Qué haría falta para que convenga.** Moviendo una variable a la vez, el VAN llega a cero si el precio de venta sube 1,6 % (a USD 1.427 por m², el precio de equilibrio, en vez de USD 1.405) o si la obra cuesta 2,1 % menos (USD 470 por m² en vez de USD 480). Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). Los escenarios adversos lo alejan más; con los cuatro juntos el precio máximo es −USD 362.569 (ni regalado alcanza la tasa exigida).
 
-**Cuánto creerle.** Las probabilidades de los escalones salen de mover a la vez las cinco variables de mercado (10.000 simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) con rangos que también son supuestos. Al precio pedido el capital pierde plata en 2 % de los casos: el riesgo principal no es perder, es rendir menos que el 20 %. Las correlaciones casi no cambian la probabilidad al precio pedido (62 % con ellas, 61 % sin ellas); la forma de los rangos pesa más (31 % con los asimétricos). Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres de «Qué lo haría rechazar», en cambio, no dependen de ningún rango.
+**Cuánto creerle.** Las probabilidades de los escalones salen de mover a la vez las cinco variables de mercado (10.000 simulaciones, [Riesgo](#riesgo-cuánto-creerle-al-precio-máximo)) con rangos que también son supuestos. Al precio pedido el capital pierde plata en 8 % de los casos y rinde menos que el 20 % en 59 %. Las correlaciones casi no cambian la probabilidad al precio pedido (41 % con ellas, 40 % sin ellas); la forma de los rangos pesa más (8 % con los asimétricos). Saber cuál se parece al mercado vale más que afinar la simulación; los quiebres, en cambio, no dependen de ningún rango.
 
-|  | Al precio pedido (USD 650.000) | Al precio máximo (USD 820.667) |
+|  | Al precio pedido (USD 650.000) | Al precio máximo (USD 597.775) |
 |---|---:|---:|
-| **VAN del capital a 20 %** | **USD 145.598** | **USD 0** |
-| TIR del capital propio (con el crédito) | 26,8 % | 20,0 % |
-| TIR del proyecto (sin deuda) | 20,5 % | 16,3 % |
-| VAN del proyecto (sin deuda) | USD 16.755 | −USD 128.843 |
-| Utilidad sobre costo (antes del IUE) | 21,5 % | 17,5 % |
-| Utilidad después del IUE | USD 814.675 | USD 686.674 |
-| Exposición máxima del capital propio | USD 1.190.598 (mes 21) | USD 1.361.265 (mes 21) |
-| Exposición máxima sin crédito | USD 2.517.424 (mes 25) | USD 2.688.091 (mes 25) |
+| **VAN del capital a 20 %** | **−USD 46.336** | **USD 0** |
+| TIR del capital propio (con el crédito) | 18,0 % | 20,0 % |
+| TIR del proyecto (sin deuda) | 14,7 % | 16,0 % |
+| VAN del proyecto (sin deuda) | −USD 175.179 | −USD 128.843 |
+| Utilidad sobre costo (antes del IUE) | 14,6 % | 15,8 % |
+| Utilidad después del IUE | USD 586.666 | USD 627.402 |
+| Exposición máxima del capital propio | USD 1.411.363 (mes 22) | USD 1.357.049 (mes 22) |
+| Exposición máxima sin crédito | USD 2.795.102 (mes 26) | USD 2.740.788 (mes 26) |
 | Deuda máxima | USD 1.635.360 (llega al tope) | USD 1.635.360 (llega al tope) |
 | Cobertura mínima con ventas firmadas | 1,47 (mes 26) | 1,47 (mes 26) |
 <!-- cifras:fin -->
+
+### Imprevistos, supervisión y gastos de compra
+
+<!-- cifras-costos:inicio -->
+La primera versión del caso no tenía imprevistos de obra, supervisión ni gastos de compra del lote. Al sumarlos, el precio máximo del terreno baja de USD 820.667 a **USD 597.775**. **Eso da vuelta el veredicto**: sin ellos, al precio pedido (USD 650.000) conviene en el caso base; con ellos, no conviene. El cambio llega al sumar «supervisión de obra».
+
+| Paso | Supuesto | Precio máximo del terreno | Cambio | Al precio pedido |
+|---|---:|---:|---:|:-:|
+| Sin esos tres costos |  | USD 820.667 |  | conviene |
+| Imprevistos de obra | 5 % | USD 703.619 | −USD 117.048 | conviene |
+| Supervisión de obra | 3,5 % | USD 621.686 | −USD 81.934 | no conviene |
+| Gastos de compra del lote | 4 % | USD 597.775 | −USD 23.911 | no conviene |
+
+Los tres porcentajes son **supuestos de trabajo, no datos de mercado**: 5 % y 3,5 % del costo de obra, que se gastan con el avance, y 4 % del precio del lote, en el mes 0. Se cambian en `config.py` (`imprevistos_pct`, `supervision_pct` y `gastos_compra_pct`) o en la hoja «Supuestos» de la planilla. El crédito se sigue calculando sobre el costo de obra solo: estos costos los pone el capital propio.
+<!-- cifras-costos:fin -->
 
 ![Precio máximo del terreno según la tasa exigida, con y sin crédito y con absorción lenta](docs/img/precio_tasa.png)
 
@@ -115,7 +131,7 @@ tasa exigida, el precio máximo.
 | Técnica | Qué responde | Contra qué se compara | Cómo se valida |
 |---|---|---|---|
 | Flujo de caja mensual y precio máximo cerrado ([método](docs/metodo.md) §2–3) | Cuánto pagar para que el capital rinda la tasa exigida | La regla «el terreno vale 15 % de las ventas» | Dos casos a mano y una planilla con fórmulas de Excel evaluada por un motor independiente |
-| Quiebres y tornado (§4) | Qué variable, sola, lo haría rechazar | — | En cada quiebre el VAN cruza cero y es el primer cruce |
+| Quiebres y tornado (§4) | Qué variable, sola, cambia el veredicto y cuánto tiene que moverse | — | En cada quiebre el VAN cruza cero y es el primer cruce |
 | Monte Carlo: hipercubo latino, cópula gaussiana, triangulares (§7) | Con qué probabilidad sale bien y cuánto pagar con una confianza dada | Los escenarios deterministas del README | Error estándar entre réplicas; corrida de 50.000 y otra semilla; la variante asimétrica y la sin correlaciones |
 | Índices de Sobol, Saltelli y Jansen (§8) | Qué variable pesa más con todas moviéndose a la vez, y si interactúan | El tornado, que mueve una a la vez | La función de Ishigami, de índices conocidos, y una lineal |
 | Mapa de decisión (§9) | Cuánto precio de venta hay que conseguir por cada punto de sobrecosto | Los quiebres de una variable | La frontera pasa por los dos quiebres; el VAN es cero sobre ella |
@@ -133,7 +149,7 @@ TypeScript, y las mismas cifras en Windows y en Linux.
    son esas probabilidades.
 2. **De dónde sale la plata (45 s).** La figura de flujos (`docs/img/flujos.png`): cuánto capital
    pone el desarrollador antes de cobrar las escrituras y cuándo lo recupera.
-3. **Qué lo haría rechazar (45 s).** La tabla de quiebres y el tornado en
+3. **Qué daría vuelta la respuesta (45 s).** La tabla de quiebres y el tornado en
    [Sensibilidad](#sensibilidad): qué variable, sola, deja el VAN en cero y cuánto tiene que moverse.
 4. **Por qué no alcanza la regla (30 s).** El puente de [Línea base](#línea-base-la-incidencia-del-terreno)
    (`docs/img/linea_base.png`): el tiempo, la absorción y la deuda.
@@ -148,7 +164,9 @@ TypeScript, y las mismas cifras en Windows y en Linux.
 No hay datos de terceros: todas las cifras son **supuestos** con nombre en `config.py`
 (`Parametros`, `TIPOLOGIAS`, `SupuestosAnalisis`). Cada uno lleva su rótulo: **supuesto a
 confirmar con el mercado** (lo que un desarrollador cotiza: precios, costos, plazos, crédito),
-**simplificación** (los impuestos) o **decisión del desarrollador** (la tasa exigida).
+**simplificación** (los impuestos), **decisión del desarrollador** (la tasa exigida) o **supuesto de
+trabajo** (los imprevistos, la supervisión y los gastos de compra: tres porcentajes puestos como punto
+de partida, sin una fuente de mercado detrás).
 
 <!-- cifras-datos:inicio -->
 | Supuesto | Valor | Unidad | Qué es |
@@ -161,6 +179,9 @@ confirmar con el mercado** (lo que un desarrollador cotiza: precios, costos, pla
 | Precio de lista promedio (`precio_m2`) | USD 1.405 | USD por m² vendible | supuesto a confirmar con el mercado |
 | Costo de obra (gruesa, fina e instalaciones) (`costo_obra_m2`) | USD 480 | USD por m² construido | supuesto a confirmar con el mercado |
 | Proyecto, estudios y permisos (`proyecto_pct`) | 6 % | fracción del costo de obra | supuesto a confirmar con el mercado |
+| Imprevistos de obra, según el avance (`imprevistos_pct`) | 5 % | fracción del costo de obra | supuesto de trabajo: un punto de partida, no un dato de mercado |
+| Supervisión y dirección de obra, según el avance (`supervision_pct`) | 3,5 % | fracción del costo de obra | supuesto de trabajo: un punto de partida, no un dato de mercado |
+| Gastos de compra del lote (escritura, impuestos y trámites), en el mes 0 (`gastos_compra_pct`) | 4 % | fracción del precio del terreno | supuesto de trabajo: un punto de partida, no un dato de mercado |
 | Meses de proyecto y permisos (del mes 1) (`meses_proyecto`) | 6 | meses | supuesto a confirmar con el mercado |
 | Plazo de obra (curva en S) (`meses_obra`) | 24 | meses | supuesto a confirmar con el mercado |
 | Mes en que empieza la preventa (`mes_inicio_preventa`) | 6 | mes | supuesto a confirmar con el mercado |
@@ -205,18 +226,20 @@ Código bajo licencia MIT (ver [Licencia](#licencia)).
 1. **El producto.** La mezcla de tipologías (1, 2 y 3 dormitorios) da las unidades, los m²
    vendibles y el precio de lista promedio por m²; con una eficiencia de 70 %, los m² construidos.
    Cada venta es una unidad promedio de la mezcla.
-2. **El calendario.** Mes 0: se paga el terreno, al contado. Meses 1 a 6: proyecto y permisos. Obra
+2. **El calendario.** Mes 0: se paga el terreno, al contado, con sus gastos de compra. Meses 1 a 6: proyecto y permisos. Obra
    en 24 meses según una curva en S ($3x^2 - 2x^3$: arranca y termina despacio). Entrega al mes
    siguiente del fin de obra.
 3. **Las ventas.** Preventa desde el mes 6 a un ritmo fijo de unidades por mes (la absorción),
    con descuento sobre la lista. Lo que se firma antes de la entrega paga un anticipo al firmar,
    cuotas al ritmo del avance de obra que falta y el saldo en la escritura; lo que se firma después,
    todo contra entrega.
-4. **Los costos.** Proyecto y permisos, construcción según el avance, comisiones al firmar,
+4. **Los costos.** Gastos de compra del lote, proyecto y permisos, construcción según el avance con sus
+   imprevistos y su supervisión, comisiones al firmar,
    marketing mientras quedan unidades, gastos generales hasta el cierre, IT sobre lo cobrado e IUE
    al cierre.
 5. **El crédito constructor.** El banco desembolsa la mitad de cada avance de obra hasta un tope
-   del 50 % del costo de obra (los intereses capitalizados también cuentan para el tope), cobra
+   del 50 % del costo de obra, sin contar imprevistos ni supervisión (los intereses capitalizados
+   también cuentan para el tope), cobra
    10 % anual y se repaga con cada escritura; a los 12 meses de la entrega, o al cierre, se paga lo
    que quede.
 6. **Los indicadores.** VAN del capital propio (con el crédito) a la tasa exigida, que es el
@@ -224,8 +247,9 @@ Código bajo licencia MIT (ver [Licencia](#licencia)).
    exposición máxima de caja con y sin crédito; deuda máxima y cobertura.
 7. **El precio máximo del terreno.** El que deja el VAN del capital en cero a la tasa exigida.
    Como el terreno se paga en el mes 0, el VAN es una recta en su precio, con pendiente
-   $-(1 - \text{IUE}\cdot(1+r)^{-T})$: cada dólar de terreno cuesta un dólar hoy y ahorra 25 % de
-   IUE al cierre. El precio sale cerrado y se comprueba recalculando; si la utilidad cambia de
+   $-(1+g)(1 - \text{IUE}\cdot(1+r)^{-T})$: cada dólar de terreno cuesta un dólar más sus gastos de
+   compra $g$ hoy y ahorra 25 % de IUE sobre eso al cierre. Es lo que recibe el vendedor: los gastos de
+   compra van aparte. El precio sale cerrado y se comprueba recalculando; si la utilidad cambia de
    signo en el camino (el IUE deja de bajar con el precio y la recta se quiebra), se biseca.
 8. **Sensibilidad.** Escenarios adversos, quiebres de cada variable y un tornado, siempre al precio
    que pide el vendedor.
@@ -260,18 +284,18 @@ ventas del proyecto** (la incidencia del terreno). Se usa X = 15 %, un valor hab
 **rotulado como supuesto**: la incidencia de la zona es un dato a confirmar con el mercado.
 
 <!-- cifras-linea-base:inicio -->
-La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 820.667**. La regla paga USD 100.858 de más (12,3 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 86.043 y la TIR del capital, 16,7 %, menos que el 20 % exigido; la utilidad sobre costo sigue siendo positiva (15,3 %), pero no dice cuándo llega.
+La regla: **el terreno vale el 15 % de las ventas**. Con ventas por USD 6.143.500, paga **USD 921.525**; el modelo, **USD 597.775**. La regla paga USD 323.750 de más (54,2 % del precio del modelo). Pagando lo de la regla, el VAN del capital es −USD 287.242 y la TIR del capital, 9,6 %, menos que el 20 % exigido; la utilidad sobre costo sigue siendo positiva (8,9 %), pero no dice cuándo llega.
 
 | Paso | Qué cambia | Precio máximo del terreno | Cambio |
 |---|---|---:|---:|
-| Sin costo del tiempo | Tasa exigida 0 %, las 60 unidades firmadas el mes 6, sin crédito: el precio que deja utilidad cero | USD 1.980.929 |  |
-| El tiempo | La misma venta, a la tasa exigida de 20 % | USD 1.078.302 | −USD 902.627 |
-| La absorción | Al ritmo del caso base: 2,0 unidades por mes, hasta el mes 35 | USD 669.640 | −USD 408.662 |
-| La deuda | Con el crédito: 50 % de la obra al 10 % (es el precio máximo del modelo) | USD 820.667 | +USD 151.028 |
+| Sin costo del tiempo | Tasa exigida 0 %, las 60 unidades firmadas el mes 6, sin crédito: el precio que deja utilidad cero | USD 1.637.421 |  |
+| El tiempo | La misma venta, a la tasa exigida de 20 % | USD 846.329 | −USD 791.091 |
+| La absorción | Al ritmo del caso base: 2,0 unidades por mes, hasta el mes 35 | USD 452.556 | −USD 393.773 |
+| La deuda | Con el crédito: 50 % de la obra al 10 % (es el precio máximo del modelo) | USD 597.775 | +USD 145.219 |
 
-- **El tiempo** (−USD 902.627). El terreno se paga en el mes 0 y, con las 60 unidades firmadas el mes 6, el cobro medio de las ventas cae en el mes 22,2: a 20 % anual, un dólar cobrado ese mes vale 0,71 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
-- **La absorción** (−USD 408.662). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo. El paso trae además otro efecto: a este ritmo, 10 unidades se firman después de la entrega, a precio de lista sin el descuento de preventa, y las ventas pasan de USD 6.031.800 a USD 6.143.500. Sin descuento de preventa en las dos variantes, el ritmo solo restaría USD 502.904.
-- **La deuda** (+USD 151.028). El crédito cuesta 10 % y reemplaza capital que exige 20 %; además, los intereses se descuentan del IUE. Sin crédito el precio máximo sería USD 669.640.
+- **El tiempo** (−USD 791.091). El terreno se paga en el mes 0 y, con las 60 unidades firmadas el mes 6, el cobro medio de las ventas cae en el mes 22,2: a 20 % anual, un dólar cobrado ese mes vale 0,71 hoy. La regla cuenta las ventas como si se cobraran el día de la compra.
+- **La absorción** (−USD 393.773). A 2,0 unidades por mes la última venta llega en el mes 35: los cobros se corren, el marketing y los gastos generales duran más y el capital queda puesto más tiempo. El paso trae además otro efecto: a este ritmo, 10 unidades se firman después de la entrega, a precio de lista sin el descuento de preventa, y las ventas pasan de USD 6.031.800 a USD 6.143.500. Sin descuento de preventa en las dos variantes, el ritmo solo restaría USD 484.391.
+- **La deuda** (+USD 145.219). El crédito cuesta 10 % y reemplaza capital que exige 20 %; además, los intereses se descuentan del IUE. Sin crédito el precio máximo sería USD 452.556.
 
 El orden importa (cada paso se mide con los anteriores ya puestos); el total no: la cadena siempre termina en el precio del modelo.
 <!-- cifras-linea-base:fin -->
@@ -303,13 +327,13 @@ Cuatro comprobaciones, todas en `make check`:
 | A: una venta | Flujo | −1.000; 0; 0; 1.331 | −1.000; 0; 0; 1.331 |
 | A: una venta | TIR mensual | 10,0000 % | 10,0000 % |
 | A: una venta | VAN a 10 % mensual | 0,00 | 0,00 |
-| B: todos los componentes | 21 series × 5 meses | 105 valores | 105 iguales |
-| B: todos los componentes | VAN del capital a 1 % mensual | 325,76 | 325,76 |
-| B: todos los componentes | Exposición máxima | 430,40 (mes 2) | 430,40 (mes 2) |
+| B: todos los componentes | 24 series × 5 meses | 120 valores | 120 iguales |
+| B: todos los componentes | VAN del capital a 1 % mensual | 266,65 | 266,65 |
+| B: todos los componentes | Exposición máxima | 476,40 (mes 2) | 476,40 (mes 2) |
 | B: todos los componentes | Cobertura mínima | 2,925 (mes 3) | 2,925 (mes 3) |
-| B: todos los componentes | Precio máximo del terreno | 728,77 | 728,77 |
+| B: todos los componentes | Precio máximo del terreno | 637,46 | 637,46 |
 
-**La planilla** `outputs/evaluacion.xlsx` tiene el caso base con 1.268 fórmulas de Excel: 36 meses × 34 columnas en «Flujos» y los indicadores con `=NPV(...)` e `=IRR(...)` en «Indicadores». Ningún flujo está copiado de Python: solo los supuestos son valores. `tests/test_planilla.py` la evalúa con la librería [`formulas`](https://pypi.org/project/formulas/) (un motor de cálculo de Excel en Python, independiente de este código) y compara cada celda de cada mes y cada indicador con el modelo, en el caso base y en otros tres casos (intereses pagados, venta solo contra entrega y la combinación pesimista).
+**La planilla** `outputs/evaluacion.xlsx` tiene el caso base con 1.376 fórmulas de Excel: 36 meses × 37 columnas en «Flujos» y los indicadores con `=NPV(...)` e `=IRR(...)` en «Indicadores». Ningún flujo está copiado de Python: solo los supuestos son valores. `tests/test_planilla.py` la evalúa con la librería [`formulas`](https://pypi.org/project/formulas/) (un motor de cálculo de Excel en Python, independiente de este código) y compara cada celda de cada mes y cada indicador con el modelo, en el caso base y en otros tres casos (intereses pagados, venta solo contra entrega y la combinación pesimista).
 <!-- cifras-validacion:fin -->
 
 ## Sensibilidad
@@ -321,8 +345,9 @@ es un escenario: es la vara del desarrollador (su efecto está en la curva de la
 [Recomendación](#recomendación) y en los quiebres).
 
 Los **quiebres** dicen cuánto tiene que moverse cada variable, sola, para que el VAN del capital
-cruce cero. Se buscan recorriendo la variable en el sentido adverso hasta el primer cruce y
-bisecando ahí: el VAN no es lineal en el precio de venta, la absorción o los plazos (mueven el
+cruce cero. Se buscan recorriendo la variable hasta el primer cruce y bisecando ahí: en el sentido
+adverso si el caso base conviene (qué lo haría rechazar) y en el favorable si no conviene (qué haría
+falta para comprar): el VAN no es lineal en el precio de venta, la absorción o los plazos (mueven el
 calendario, el crédito y el IUE). Las variables en meses se recorren de a un mes.
 
 <!-- cifras-sensibilidad:inicio -->
@@ -330,27 +355,27 @@ calendario, el crédito y el IUE). Las variables en meses se recorren de a un me
 
 | Escenario | VAN del capital | TIR del capital | TIR del proyecto | Precio máximo del terreno | ¿Se compra al precio pedido? |
 |---|---:|---:|---:|---:|:-:|
-| Caso base | USD 145.598 | 26,8 % | 20,5 % | USD 820.667 | sí |
-| Precio de venta −10 % | −USD 151.107 | 12,8 % | 11,1 % | USD 472.874 | **no** |
-| Absorción 30 % más lenta | −USD 52.097 | 18,2 % | 15,6 % | USD 590.761 | **no** |
-| Costo de obra +15 % | −USD 158.237 | 12,8 % | 11,0 % | USD 464.517 | **no** |
-| Tasa del crédito +3 pp | USD 117.377 | 25,5 % | 20,5 % | USD 787.588 | sí |
-| Combinación pesimista (las cuatro juntas) | −USD 713.665 | −2,3 % | 1,7 % | −USD 145.523 | **no** |
+| Caso base | −USD 46.336 | 18,0 % | 14,7 % | USD 597.775 | **no** |
+| Precio de venta −10 % | −USD 343.041 | 4,8 % | 5,8 % | USD 263.359 | **no** |
+| Absorción 30 % más lenta | −USD 252.035 | 12,1 % | 11,1 % | USD 374.436 | **no** |
+| Costo de obra +15 % | −USD 375.634 | 4,2 % | 5,5 % | USD 226.623 | **no** |
+| Tasa del crédito +3 pp | −USD 74.557 | 16,7 % | 14,7 % | USD 565.967 | **no** |
+| Combinación pesimista (las cuatro juntas) | −USD 981.844 | −8,6 % | −2,7 % | −USD 362.569 | **no** |
 
-**Quiebres**: cuánto tiene que moverse cada variable, sola, para que el VAN del capital cruce cero al precio pedido, de la más cercana a la más lejana (por cambio relativo).
+**Quiebres**: cuánto tiene que moverse cada variable, sola, para que el VAN del capital cruce cero al precio pedido, de la más cercana a la más lejana (por cambio relativo). Como el caso base no conviene, se buscan en el sentido favorable: qué haría falta para que convenga.
 
 | # | Variable | Caso base | Quiebre | Cambio | Cambio relativo |
 |---:|---|---:|---:|---:|---:|
-| 1 | Precio de venta | USD 1.405 por m² | USD 1.336 por m² | −4,9 % | −4,9 % |
-| 2 | Costo de obra | USD 480 por m² | USD 515 por m² | +7,2 % | +7,2 % |
-| 3 | Absorción | 2,00 unidades por mes | 1,50 unidades por mes | −25,0 % | −25,0 % |
-| 4 | Tasa exigida al capital | 20,0 % | 26,8 % | +6,8 pp | +34,2 % |
-| 5 | Plazo de obra | 24 meses | 33 meses | +9 meses | +37,5 % |
-| 6 | Descuento de preventa | 10,0 % | 15,3 % | +5,3 pp | +52,7 % |
-| 7 | Inicio de la preventa | mes 6 | mes 14 | +8 meses | +133,3 % |
-| 8 | Tasa del crédito | 10,0 % | 24,9 % | +14,9 pp | +149,5 % |
+| 1 | Precio de venta | USD 1.405 por m² | USD 1.427 por m² | +1,6 % | +1,6 % |
+| 2 | Costo de obra | USD 480 por m² | USD 470 por m² | −2,1 % | −2,1 % |
+| 3 | Tasa exigida al capital | 20,0 % | 18,0 % | −2,0 pp | −10,2 % |
+| 4 | Plazo de obra | 24 meses | 20 meses | −4 meses | −16,7 % |
+| 5 | Descuento de preventa | 10,0 % | 8,3 % | −1,7 pp | −16,8 % |
+| 6 | Absorción | 2,00 unidades por mes | 2,50 unidades por mes | +25,1 % | +25,1 % |
+| 7 | Tasa del crédito | 10,0 % | 4,9 % | −5,1 pp | −50,8 % |
+| 8 | Inicio de la preventa | mes 6 | mes 2 | −4 meses | −66,7 % |
 
-El quiebre de la tasa exigida, 26,8 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, con los rangos elegidos, lo que más mueve el VAN es el precio de venta (±10 %: de −USD 151.107 a USD 442.303) y, después, el costo de obra (±10 %: de −USD 56.959 a USD 348.155). El precio de venta y el costo de obra se mueven el mismo ±10 % para que sus barras se puedan comparar. El ancho de cada barra depende del rango que se le da a la variable; los quiebres, no: por eso la recomendación se apoya en ellos.
+El quiebre de la tasa exigida, 18,0 %, es la TIR del capital: es la misma cuenta vista desde el otro lado. En el tornado, con los rangos elegidos, lo que más mueve el VAN es el precio de venta (±10 %: de −USD 343.041 a USD 250.369) y, después, el costo de obra (±10 %: de −USD 265.868 a USD 173.196). El precio de venta y el costo de obra se mueven el mismo ±10 % para que sus barras se puedan comparar. El ancho de cada barra depende del rango que se le da a la variable; los quiebres, no: por eso la recomendación se apoya en ellos.
 <!-- cifras-sensibilidad:fin -->
 
 ![Precio máximo del terreno en cada escenario adverso contra el precio pedido](docs/img/escenarios.png)
@@ -381,31 +406,31 @@ Correlaciones: precio de venta y absorción, 0,5; costo de obra y plazo de obra,
 
 | Al precio pedido | Principal | Sin correlaciones | Asimétrica |
 |---|---:|---:|---:|
-| P(VAN < 0): el capital no llega al 20 % | 37,6 % ± 0,2 % | 38,6 % ± 0,6 % | 68,7 % ± 0,5 % |
-| VAN medio | USD 96.990 | USD 93.601 | −USD 134.018 |
-| VAN mediano | USD 115.794 | USD 98.281 | −USD 117.171 |
-| VAN del 5 % peor (valor en riesgo) | −USD 529.585 | −USD 475.086 | −USD 576.858 |
-| Precio del terreno con 50 % de confianza | USD 784.685 | USD 764.811 | USD 513.289 |
-| Precio del terreno con 80 % de confianza | USD 418.337 | USD 428.312 | USD 258.935 |
-| Precio del terreno con 90 % de confianza | USD 224.118 | USD 258.057 | USD 121.299 |
+| P(VAN < 0): el capital no llega al 20 % | 58,6 % ± 0,4 % | 60,3 % ± 0,2 % | 91,8 % ± 0,4 % |
+| VAN medio | −USD 98.818 | −USD 103.058 | −USD 340.528 |
+| VAN mediano | −USD 76.972 | −USD 94.349 | −USD 317.163 |
+| VAN del 5 % peor (valor en riesgo) | −USD 755.870 | −USD 701.849 | −USD 821.402 |
+| Precio del terreno con 50 % de confianza | USD 563.562 | USD 544.392 | USD 295.892 |
+| Precio del terreno con 80 % de confianza | USD 207.468 | USD 213.255 | USD 42.467 |
+| Precio del terreno con 90 % de confianza | USD 18.194 | USD 48.831 | −USD 87.526 |
 
-- **Al precio pedido el VAN es negativo en 37,6 % de las simulaciones** (error estándar 0,2 %) y la utilidad después del IUE, en 2,2 %: el riesgo principal no es perder plata, es que el capital rinda menos que el 20 %. En el 5 % peor el VAN queda debajo de −USD 529.585 (promedio de esa cola: −USD 714.188).
-- **El VAN medio, USD 96.990, es menor que el del caso base, USD 145.598**: con las mismas chances de subir que de bajar, la absorción lenta resta más de lo que suma la rápida (en el tornado, −30 % resta USD 197.695 y +30 % suma USD 53.286). Por eso el precio con 50 % de confianza, USD 784.685, queda debajo del máximo determinista, USD 820.667.
+- **Al precio pedido el VAN es negativo en 58,6 % de las simulaciones** (error estándar 0,4 %): el capital rinde menos que el 20 %. La utilidad después del IUE es negativa, o sea que se pierde plata, en 8,4 %. En el 5 % peor el VAN queda debajo de −USD 755.870 (promedio de esa cola: −USD 948.276).
+- **El VAN medio, −USD 98.818, es menor que el del caso base, −USD 46.336**: con las mismas chances de subir que de bajar, la absorción lenta resta más de lo que suma la rápida (en el tornado, −30 % resta USD 205.699 y +30 % suma USD 56.084). El precio con 50 % de confianza es USD 563.562, debajo del máximo determinista, USD 597.775.
 - **Los escenarios del README no son igual de probables.** Con estos rangos, un precio −10 % o peor tiene 12,5 % de probabilidad; una obra +15 % o peor, 3,1 %; las cuatro juntas, 0,03 %. Pero ninguno es el peor caso: el 24 % de las simulaciones da un VAN menor que el del escenario de precio, porque varias variables se mueven un poco a la vez.
-- **Las correlaciones casi no mueven la probabilidad** (37,6 % con ellas, 38,6 % sin ellas), **pero sí la cola**: con 90 % de confianza se pagaría USD 224.118 con correlaciones y USD 258.057 sin ellas. **La forma pesa más**: con los rangos asimétricos la probabilidad de no llegar sube a 68,7 % y el precio con 50 % de confianza baja a USD 513.289, debajo del pedido. Saber cuál de las dos se parece al mercado vale más que afinar la simulación.
-- **La caja.** El capital propio que llega a estar puesto a la vez tiene mediana USD 1.200.872 y en el 5 % de las simulaciones pasa de USD 1.895.585 (caso base: USD 1.190.598). En 15,0 % de las simulaciones la cobertura con ventas firmadas baja de 1 en algún mes: lo firmado no alcanza para repagar el crédito y el resto depende de seguir vendiendo.
+- **Las correlaciones casi no mueven la probabilidad** (58,6 % con ellas, 60,3 % sin ellas), **pero sí la cola**: con 90 % de confianza se pagaría USD 18.194 con correlaciones y USD 48.831 sin ellas. **La forma pesa más**: con los rangos asimétricos la probabilidad de no llegar sube a 91,8 % y el precio con 50 % de confianza baja a USD 295.892. Saber cuál de las dos se parece al mercado vale más que afinar la simulación.
+- **La caja.** El capital propio que llega a estar puesto a la vez tiene mediana USD 1.422.579 y en el 5 % de las simulaciones pasa de USD 2.197.020 (caso base: USD 1.411.363). En 15,0 % de las simulaciones la cobertura con ventas firmadas baja de 1 en algún mes: lo firmado no alcanza para repagar el crédito y el resto depende de seguir vendiendo.
 
 **Sensibilidad global (índices de Sobol).** Qué parte de la varianza del VAN explica cada variable, con las cinco moviéndose a la vez (8 bloques de 256 puntos en el diseño de Saltelli: 14.336 evaluaciones; sin correlaciones, que Sobol necesita variables independientes):
 
 | Variable | Sola (primer orden) | Total (con interacciones) | Puesto en el tornado |
 |---|---:|---:|---:|
-| Precio de venta | 50,4 % ± 1,8 % | 52,0 % ± 1,5 % | 1.º |
-| Costo de obra | 24,3 % ± 1,2 % | 25,5 % ± 0,5 % | 2.º |
-| Absorción | 17,5 % ± 1,1 % | 17,7 % ± 0,5 % | 4.º |
-| Plazo de obra | 1,5 % ± 0,5 % | 2,4 % ± 0,1 % | 5.º |
+| Precio de venta | 48,2 % ± 1,8 % | 49,8 % ± 1,5 % | 1.º |
+| Costo de obra | 27,2 % ± 1,3 % | 28,6 % ± 0,6 % | 2.º |
+| Absorción | 17,2 % ± 1,2 % | 17,4 % ± 0,5 % | 4.º |
+| Plazo de obra | 1,1 % ± 0,5 % | 1,9 % ± 0,1 % | 6.º |
 | Tasa del crédito | 0,5 % ± 0,4 % | 0,5 % ± 0,0 % | 8.º |
 
-Las interacciones suman 4,0 % de la varianza: mover una variable a la vez, como el tornado y los quiebres, no esconde efectos combinados grandes, y el tornado ordena estas cinco variables igual que Sobol. Lo que agrega Sobol es el peso de cada una con su probabilidad: el precio de venta explica 52 % y el costo de obra, 26 %. Sobol también depende de los rangos que se le dan a cada variable: no reemplaza a los quiebres, que no dependen de ninguno.
+Las interacciones suman 4,1 % de la varianza: mover una variable a la vez, como el tornado y los quiebres, no esconde efectos combinados grandes, y el tornado ordena estas cinco variables igual que Sobol. Lo que agrega Sobol es el peso de cada una con su probabilidad: el precio de venta explica 50 % y el costo de obra, 29 %. Sobol también depende de los rangos que se le dan a cada variable: no reemplaza a los quiebres, que no dependen de ninguno.
 <!-- cifras-riesgo:fin -->
 
 ![Distribución del VAN del capital y escenarios deterministas](docs/img/riesgo_van.png)
@@ -417,18 +442,18 @@ Las interacciones suman 4,0 % de la varianza: mover una variable a la vez, como 
 ## Mapa de decisión, crédito y cascada
 
 <!-- cifras-decision:inicio -->
-**Mapa de decisión.** El precio máximo del terreno en una grilla de 29 × 33 combinaciones de precio de venta (−20 % a +15 %) y costo de obra (−10 % a +30 %). La frontera (VAN = 0 al precio pedido) se resuelve por bisección para cada costo: con el costo del caso base cruza en −4,9 % de precio (el quiebre del precio) y es casi una recta de pendiente 0,68: **cada punto que se pasa la obra pide 0,68 puntos más de precio de venta** para que el lote siga valiendo lo que pide el vendedor. Los quiebres de una variable a la vez son los dos cortes de esta línea con los ejes.
+**Mapa de decisión.** El precio máximo del terreno en una grilla de 29 × 33 combinaciones de precio de venta (−20 % a +15 %) y costo de obra (−10 % a +30 %). La frontera (VAN = 0 al precio pedido) se resuelve por bisección para cada costo: con el costo del caso base cruza en +1,6 % de precio (el quiebre del precio) y es casi una recta de pendiente 0,74: **cada punto que se pasa la obra pide 0,74 puntos más de precio de venta** para que el lote siga valiendo lo que pide el vendedor. Los quiebres de una variable a la vez son los dos cortes de esta línea con los ejes.
 
-**Estructura de capital.** El crédito del caso (50 % de la obra) sube el precio máximo mientras su tasa sea menor que **23,3 %** (con la misma tasa exigida al capital con y sin deuda; los intereses se descuentan del IUE). A 10 %, cada 10 puntos de crédito suman unos USD 30 mil al precio del lote. Más crédito también baja la probabilidad de no llegar a la tasa exigida, pero deja menos capital para absorber la cola mala:
+**Estructura de capital.** El crédito del caso (50 % de la obra) sube el precio máximo mientras su tasa sea menor que **23,3 %** (con la misma tasa exigida al capital con y sin deuda; los intereses se descuentan del IUE). A 10 %, cada 10 puntos de crédito suman unos USD 29 mil al precio del lote. Más crédito también baja la probabilidad de no llegar a la tasa exigida, pero deja menos capital para absorber la cola mala:
 
 | Crédito (% de la obra) | VAN medio | P(VAN < 0) | VAN del 5 % peor | Capital mediano puesto | Cola / capital |
 |---:|---:|---:|---:|---:|---:|
-| 0 % | −USD 35.407 | 52,1 % | −USD 695.650 | USD 2.543.655 | 27 % |
-| 25 % | USD 27.954 | 44,8 % | −USD 624.932 | USD 1.833.015 | 34 % |
-| 50 % | USD 91.384 | 38,0 % | −USD 555.844 | USD 1.210.841 | 46 % |
-| 75 % | USD 157.441 | 31,3 % | −USD 481.490 | USD 867.243 | 56 % |
+| 0 % | −USD 230.444 | 72,6 % | −USD 904.520 | USD 2.818.494 | 32 % |
+| 25 % | −USD 167.662 | 66,0 % | −USD 842.086 | USD 2.093.669 | 40 % |
+| 50 % | −USD 105.018 | 59,1 % | −USD 786.331 | USD 1.433.366 | 55 % |
+| 75 % | −USD 40.037 | 51,4 % | −USD 715.410 | USD 937.535 | 76 % |
 
-De 0 % a 75 % de crédito, el VAN del 5 % peor mejora de −USD 695.650 a −USD 481.490, pero el capital puesto baja más rápido, de USD 2.543.655 a USD 867.243: esa cola pasa de 27 % a 56 % del capital. Por eso un socio le exige más al capital apalancado, y por eso cuánto crédito tomar es una decisión sobre el riesgo, no solo sobre la tasa. El tope que acepte el banco es un dato a pedirle.
+De 0 % a 75 % de crédito, el VAN del 5 % peor mejora de −USD 904.520 a −USD 715.410, pero el capital puesto baja más rápido, de USD 2.818.494 a USD 937.535: esa cola pasa de 32 % a 76 % del capital. Por eso un socio le exige más al capital apalancado, y por eso cuánto crédito tomar es una decisión sobre el riesgo, no solo sobre la tasa. El tope que acepte el banco es un dato a pedirle.
 
 **Cascada del precio máximo**, en USD de hoy a la tasa exigida, con el terreno a ese precio (suma exacta):
 
@@ -436,14 +461,16 @@ De 0 % a 75 % de crédito, el VAN del 5 % peor mejora de −USD 695.650 a −USD
 |---|---:|
 | Ventas (sin descontar) | USD 6.143.500 |
 | Cobrarlas con el tiempo | −USD 2.070.268 |
+| Gastos de compra del lote | −USD 23.911 |
 | Obra | −USD 2.477.533 |
+| Imprevistos y supervisión | −USD 210.590 |
 | Proyecto y permisos | −USD 186.143 |
 | Comisiones y marketing | −USD 246.513 |
 | Gastos generales | −USD 188.580 |
 | IT | −USD 122.197 |
 | Crédito constructor (neto) | USD 102.888 |
-| IUE | −USD 134.488 |
-| **Precio máximo del terreno** | **USD 820.667** |
+| IUE | −USD 122.879 |
+| **Precio máximo del terreno** | **USD 597.775** |
 <!-- cifras-decision:fin -->
 
 ![Mapa de decisión: precio de venta × costo de obra](docs/img/mapa_decision.png)
@@ -457,6 +484,13 @@ De 0 % a 75 % de crédito, el VAN del 5 % peor mejora de −USD 695.650 a −USD
 - **Todas las cifras son supuestos.** Muestran el orden de magnitud del método, no el mercado de
   Santa Cruz. El resultado depende sobre todo del precio de venta y del costo de obra, que son
   justamente los dos datos que hay que cotizar.
+- **Imprevistos, supervisión y gastos de compra son supuestos de trabajo.** No salen de una cotización
+  ni de un arancel, y mueven el precio máximo tanto como para cambiar el veredicto (ver
+  [la tabla](#imprevistos-supervisión-y-gastos-de-compra)). Los imprevistos son un gasto esperado y se
+  suman al rango de costo del Monte Carlo: si la cotización de obra ya los trae, hay que ponerlos en 0
+  para no contarlos dos veces.
+- **El costo de obra no dice si incluye IVA.** Los USD por m² son un supuesto y no separan el
+  impuesto: hay que aclararlo con la constructora y con el contador antes de usar la cuenta.
 - **Una unidad promedio.** Se supone que la mezcla se vende pareja. Si los departamentos de un
   dormitorio se agotan primero, el final de la venta es más lento y más caro de lo que dice el
   modelo.
@@ -496,6 +530,8 @@ De 0 % a 75 % de crédito, el VAN del 5 % peor mejora de −USD 695.650 a −USD
 | Absorción | Unidades vendidas por mes en edificios comparables, desde el lanzamiento; y cuánto se vende en pozo. |
 | Costo de obra | Cotización de una constructora sobre el anteproyecto, idealmente a precio cerrado (suma alzada), con su plazo y multas por atraso. |
 | Superficies y mezcla | Anteproyecto de arquitectura sobre el lote: m² vendibles y construidos según la norma de la zona. |
+| Imprevistos y supervisión | La cotización de obra (si ya los incluye, van en 0) y el contrato de dirección o fiscalización. |
+| Gastos de compra | Presupuesto del notario y del contador para la escritura, el impuesto a la transferencia, el registro y el corredor, si lo hay. |
 | Proyecto y permisos | Honorarios de arquitectura e ingeniería, estudios y aranceles municipales; plazo real de aprobación. |
 | Crédito constructor | Condiciones por escrito del banco: tope, tasa, preventa mínima, comisiones, cómo desembolsa y cómo se repaga. |
 | Impuestos | El contador: IVA, IT, IUE, anticipos y estructura (sociedad o fideicomiso). |
@@ -563,7 +599,10 @@ parametros: Parametros                 # los del caso base: la entrada de flujos
 
 Parametros: {                          # números salvo capitalizar_intereses (booleano)
   precio_terreno, superficie_lote_m2, unidades, m2_vendibles, m2_construidos, precio_m2,
-  costo_obra_m2, proyecto_pct, meses_proyecto, meses_obra, mes_inicio_preventa, absorcion,
+  costo_obra_m2, proyecto_pct,
+  imprevistos_pct, supervision_pct,    # fracción del costo de obra, con el avance (nuevos)
+  gastos_compra_pct,                   # fracción del precio del terreno, en el mes 0 (nuevo)
+  meses_proyecto, meses_obra, mes_inicio_preventa, absorcion,
   descuento_preventa, anticipo, cuotas_avance, comision, marketing_mes, gastos_generales_mes,
   it, iue, credito_pct, tasa_credito, capitalizar_intereses, repago_escrituras, meses_repago,
   tasa_exigida
@@ -573,8 +612,8 @@ base: {
   meses: [0, 1, …, T]                  # T = mes de cierre
   flujos: {                            # una lista por serie, un valor por mes (largo T + 1)
     avance, unidades_vendidas, contratos,                       # estados, sin signo
-    terreno, proyecto, construccion, anticipos, cuotas, escrituras,
-    comisiones, marketing, gastos_generales, it, iue_sin_deuda,
+    terreno, gastos_compra, proyecto, construccion, imprevistos, supervision,
+    anticipos, cuotas, escrituras, comisiones, marketing, gastos_generales, it, iue_sin_deuda,
     flujo_proyecto,                                             # = suma de las anteriores
     desembolsos, intereses, intereses_capitalizados, intereses_pagados, repagos,
     saldo_deuda, iue,
@@ -608,6 +647,7 @@ escenarios: [{                         # al precio pedido; en orden: precio, abs
 quiebres: [{                           # del más cercano al más lejano (por |cambio_relativo|)
   variable: clave de Parametros, nombre, unidad: texto,
   sentido: -1 | 1,                     # hacia dónde empeora el VAN
+  favorable: booleano,                 # true: el caso base no conviene y el quiebre es cuánto tiene que mejorar
   entera: booleano,                    # se recorre de a un mes
   base: número, quiebre, cambio, cambio_relativo: número | null,   # null: no cruza antes de limite
   limite: número
@@ -705,6 +745,13 @@ veredicto: {
     prob, prob_asimetrica: número      # P(VAN ≥ 0) pagando ese precio, con los rangos principales y asimétricos
   }]
 }
+
+# Clave nueva (diciembre de 2026): cuánto baja el precio máximo al sumar imprevistos, supervisión y gastos de compra.
+
+costos_agregados: [{                   # en orden: sin los tres costos, y al sumarlos de a uno
+  clave: "sin_costos_agregados" | "imprevistos_pct" | "supervision_pct" | "gastos_compra_pct",
+  nombre: texto, precio, cambio: número   # USD enteros; el último precio es base.precio_maximo.precio
+}]
 ```
 
 Los valores de `base` y de los análisis están redondeados (USD a centavos, fracciones a 6

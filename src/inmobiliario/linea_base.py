@@ -25,6 +25,7 @@ capital con deuda para que el crédito no sume nada.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Any
 
 from inmobiliario.config import Parametros
 from inmobiliario.flujos import ITERACIONES, FlujosMensuales, flujos, precio_maximo_terreno, tasa_mensual
@@ -36,6 +37,30 @@ class Paso:
     nombre: str
     precio: float  # precio máximo del terreno con este paso
     cambio: float  # contra el paso anterior (0 en el primero)
+
+
+# Los tres costos que se agregaron al modelo en diciembre de 2026, en el orden en que se suman.
+COSTOS_AGREGADOS: tuple[tuple[str, str], ...] = (
+    ("imprevistos_pct", "Imprevistos de obra"),
+    ("supervision_pct", "Supervisión de obra"),
+    ("gastos_compra_pct", "Gastos de compra del lote"),
+)
+
+
+def costos_agregados(p: Parametros) -> tuple[Paso, ...]:
+    """El precio máximo sin los tres costos agregados y al sumarlos de a uno; termina en el del modelo."""
+    q = replace(p, imprevistos_pct=0.0, supervision_pct=0.0, gastos_compra_pct=0.0)
+    pasos = [Paso("sin_costos_agregados", "Sin esos tres costos", precio_maximo_terreno(q).precio, 0.0)]
+    for clave, nombre in COSTOS_AGREGADOS:
+        q = con_costo(q, clave, float(getattr(p, clave)))
+        precio = precio_maximo_terreno(q).precio
+        pasos.append(Paso(clave, nombre, precio, precio - pasos[-1].precio))
+    return tuple(pasos)
+
+
+def con_costo(p: Parametros, clave: str, valor: float) -> Parametros:
+    cambio: dict[str, Any] = {clave: valor}
+    return replace(p, **cambio)
 
 
 @dataclass(frozen=True)

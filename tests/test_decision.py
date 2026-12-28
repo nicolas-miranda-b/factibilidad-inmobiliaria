@@ -80,7 +80,9 @@ def test_la_cascada_suma_el_precio_maximo(resultado: Resultado) -> None:
     assert {t.clave for t in tramos} == {
         "ventas",
         "tiempo",
+        "compra",
         "obra",
+        "adicionales",
         "proyecto",
         "comercial",
         "gastos",

@@ -190,7 +190,9 @@ class Tramo:
 
 # Los componentes del flujo del capital (sin el terreno), agrupados para la cascada.
 GRUPOS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("compra", "Gastos de compra del lote", ("gastos_compra",)),
     ("obra", "Obra", ("construccion",)),
+    ("adicionales", "Imprevistos y supervisión", ("imprevistos", "supervision")),
     ("proyecto", "Proyecto y permisos", ("proyecto",)),
     ("comercial", "Comisiones y marketing", ("comisiones", "marketing")),
     ("gastos", "Gastos generales", ("gastos_generales",)),

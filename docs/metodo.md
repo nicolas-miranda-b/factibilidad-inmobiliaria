@@ -42,12 +42,14 @@ $F$ es el último mes de obra, $E$ la entrega (las escrituras de la preventa), $
 última venta y $T$ el cierre. El $10^{-9}$ evita que un error de redondeo agregue un mes cuando
 $U/a$ es entero.
 
-**Paso 2, terreno y proyecto.** El terreno $V_T$ se paga entero en el mes 0. Proyecto, estudios y
+**Paso 2, terreno y proyecto.** El terreno $V_T$ se paga entero en el mes 0, con sus gastos de compra
+($g$ = 4 % del precio: escritura, impuesto a la transferencia y trámites). Proyecto, estudios y
 permisos ($\pi$ = 6 % del costo de obra $C = A_c\, c$, con $c$ el costo por m² construido) se
 pagan parejo en los meses 1 a $m_p$:
 
 ```math
 \text{terreno}_t = -V_T\,\mathbf{1}[t = 0] \qquad
+\text{gastos de compra}_t = -g V_T\,\mathbf{1}[t = 0] \qquad
 \text{proyecto}_t = -\frac{\pi C}{m_p}\,\mathbf{1}[1 \le t \le m_p]
 ```
 
@@ -60,7 +62,18 @@ S_t = 3x_t^2 - 2x_t^3 \qquad
 \text{construcción}_t = -C\,(S_t - S_{t-1})
 ```
 
-con $S_{-1} = 0$. Como $S$ va de 0 a 1, la suma de la construcción es exactamente $-C$.
+con $S_{-1} = 0$. Como $S$ va de 0 a 1, la suma de la construcción es exactamente $-C$. Los imprevistos
+($\iota$ = 5 %) y la supervisión ($\sigma$ = 3,5 %) son fracciones del costo de obra y se gastan con el
+avance:
+
+```math
+\text{imprevistos}_t = \iota\,\text{construcción}_t \qquad
+\text{supervisión}_t = \sigma\,\text{construcción}_t
+```
+
+Los tres porcentajes ($g$, $\iota$, $\sigma$) son **supuestos de trabajo**: un punto de partida para no
+dejar esos costos en cero, no datos de mercado. El README muestra cuánto baja el precio máximo con cada
+uno (`linea_base.costos_agregados`).
 
 **Paso 4, ventas.** Se venden $a$ unidades por mes desde $N$; el último mes, lo que queda:
 
@@ -114,7 +127,8 @@ cierre si es positiva:
 \text{flujo del proyecto}_t = O_t + \text{IUE}^{sd}_t
 ```
 
-**Paso 8, crédito constructor.** Tope $D_{max} = \lambda C$ (con $\lambda$ = 50 %), tasa mensual
+**Paso 8, crédito constructor.** Tope $D_{max} = \lambda C$ (con $\lambda$ = 50 %; $C$ no incluye imprevistos
+ni supervisión, que los pone el capital propio), tasa mensual
 $i = r_c / 12$ (la tasa del banco es nominal anual) y vencimiento $V = \min(E + m_r, T)$. Cada mes,
 con el saldo $B_{t-1}$ del mes anterior ($B_{-1} = 0$), en este orden:
 
@@ -172,7 +186,7 @@ banco real (y si exige una preventa mínima antes del primer desembolso) es un d
   de 0 % a 60 % anual (lo comprueba `tests/test_flujos.py`), así que la TIR es única ahí. Con
   pérdidas, el VAN puede no ser monótono: la TIR de esos casos se lee con cuidado.
 - **Utilidad sobre costo** $= (\sum K - \text{costo total}) / \text{costo total}$, antes del IUE, con
-  costo total = terreno + proyecto + obra + comisiones + marketing + gastos + IT + intereses.
+  costo total = terreno + gastos de compra + proyecto + obra + imprevistos + supervisión + comisiones + marketing + gastos + IT + intereses.
 - **Exposición máxima de caja**: el menor saldo acumulado $\min_t \sum_{s \le t} \text{flujo}_s$, en
   positivo, con y sin crédito: cuánto capital llega a estar puesto al mismo tiempo.
 - **Deuda máxima** y **cobertura mínima** con el mes en que se dan.
@@ -182,15 +196,16 @@ banco real (y si exige una preventa mínima antes del primer desembolso) es un d
 El precio máximo es el $V_T$ que deja el VAN del capital en 0 a la tasa exigida: con él, la TIR
 del capital es exactamente la exigida.
 
-**Cerrado.** El terreno se paga en el mes 0, así que cada dólar de precio baja el VAN un dólar,
-menos lo que ahorra de IUE al cierre (si la utilidad es positiva, el terreno es un costo
-deducible). El crédito no depende del terreno (el banco financia la obra), así que no cambia la
+**Cerrado.** El terreno se paga en el mes 0 junto con sus gastos de compra, así que cada dólar de precio
+baja el VAN $1 + g$ dólares, menos lo que eso ahorra de IUE al cierre (si la utilidad es positiva, el
+terreno y sus gastos son un costo deducible). El precio máximo es lo que recibe el vendedor; los gastos
+de compra van aparte. El crédito no depende del terreno (el banco financia la obra), así que no cambia la
 pendiente. Con $\delta = (1 + r_m)^{-T}$:
 
 ```math
-\frac{\partial\,\text{VAN}}{\partial V_T} = -\big(1 - \tau_{IUE}\,\delta\,\mathbf{1}[\text{utilidad} > 0]\big)
+\frac{\partial\,\text{VAN}}{\partial V_T} = -(1 + g)\big(1 - \tau_{IUE}\,\delta\,\mathbf{1}[\text{utilidad} > 0]\big)
 \qquad\Rightarrow\qquad
-V_T^* = V_T + \frac{\text{VAN}(V_T)}{1 - \tau_{IUE}\,\delta\,\mathbf{1}[\text{utilidad} > 0]}
+V_T^* = V_T + \frac{\text{VAN}(V_T)}{(1 + g)\big(1 - \tau_{IUE}\,\delta\,\mathbf{1}[\text{utilidad} > 0]\big)}
 ```
 
 **Comprobación y bisección.** Se recalcula el VAN con $V_T^*$. Si queda a menos de USD 0,01 de
@@ -221,11 +236,13 @@ curva del precio máximo y en los quiebres); y las cuatro juntas. Para cada uno:
 máximo del terreno.
 
 **Quiebres.** Para cada variable (`VARIABLES`), el valor con que el VAN del capital cruza cero
-moviéndola sola. Se recorre desde el caso base en el sentido adverso, en 60 tramos hasta un límite,
-hasta el primer tramo donde el VAN pasa a negativo, y ahí se biseca 100 veces. Así se encuentra el
+moviéndola sola. Se recorre desde el caso base, en 60 tramos hasta un límite, hasta el primer tramo
+donde el VAN cambia de signo, y ahí se biseca 100 veces. El sentido sale del signo del VAN del caso
+base: si es positivo se busca en el adverso (qué lo haría rechazar) y si es negativo, en el favorable
+(qué haría falta para que convenga). Así se encuentra el
 **primer** cruce aunque el VAN no sea monótono (la absorción, por ejemplo, cambia cuántas unidades
 se venden con descuento de preventa). Las variables en meses (plazo de obra, inicio de la preventa)
-se recorren de a un mes: el quiebre es el primer mes entero con VAN negativo. Se ordenan por cambio
+se recorren de a un mes: el quiebre es el primer mes entero con el VAN del otro signo. Se ordenan por cambio
 relativo $|x^* - x_0| / x_0$, de la más cercana a la más lejana. El quiebre de la tasa exigida es,
 por definición, la TIR del capital (una prueba lo comprueba).
 
@@ -268,6 +285,9 @@ el ritmo de venta, al final la financiación. Además se informan:
   esa tasa dice cuánto más habría que exigirle para que el crédito no sume nada;
 - la curva del precio máximo según la tasa exigida, con y sin crédito y con la absorción lenta.
 
+Aparte, `costos_agregados` arma otra cadena: el precio máximo sin imprevistos, supervisión ni gastos de
+compra, y después sumándolos de a uno. El último paso es el precio del modelo.
+
 ## 6. Contraste independiente: la planilla de Excel (`planilla.py`)
 
 `make reproducir` escribe `outputs/evaluacion.xlsx` con openpyxl. Solo los supuestos son valores
@@ -278,7 +298,7 @@ el ritmo de venta, al final la financiación. Además se informan:
 - «Flujos»: un mes por fila y un componente por columna. Las cuotas, que en Python son un bucle
   doble, en Excel son una columna auxiliar acumulada ($\sum_{s<t} K_s/(1 - S_s)$) multiplicada por
   el avance del mes: otra forma de escribir la misma regla.
-- «Indicadores»: `=Flujos!AE2+NPV(r_m, Flujos!AE3:AE37)` (NPV de Excel descuenta desde el período
+- «Indicadores»: `=Flujos!AH2+NPV(r_m, Flujos!AH3:AH37)` (NPV de Excel descuenta desde el período
   1, por eso el mes 0 va aparte), `=(1+IRR(...))^12-1`, la exposición con `=MIN` de la caja
   acumulada, la cobertura mínima con `=MIN` de la columna de cobertura y el precio máximo con la
   fórmula cerrada. Al lado, el valor de Python y la diferencia.
@@ -319,7 +339,8 @@ de quien ya hizo obras (precio −15 % / +10 %, costo −5 % / +25 %, absorción
    cambio se redondea a 6 decimales (a meses enteros en el plazo).
 
 **Precio máximo sin volver a evaluar.** El VAN es lineal por tramos en el precio del terreno, con un
-solo quiebre donde la utilidad se hace cero (§3). Con $a = \tau_{IUE}\,\delta$ y $x = V_T - V_T^0$:
+solo quiebre donde la utilidad se hace cero (§3). Con $a = \tau_{IUE}\,\delta$ y
+$x = (1 + g)(V_T - V_T^0)$:
 
 ```math
 \text{VAN}(x) = \text{VAN}_0 - x - a\big(\max(0, U_0 - x) - \max(0, U_0)\big)
@@ -402,7 +423,8 @@ V_T^* = \sum_t \frac{\text{flujo del capital}_t + V_T^*\,\mathbf{1}[t = 0]}{(1 +
 ```
 
 se abre por componente: las ventas sin descontar, lo que se pierde por cobrarlas con el tiempo
-(valor presente menos nominal), y el valor presente de la obra, el proyecto, las comisiones y el
+(valor presente menos nominal), y el valor presente de los gastos de compra, la obra, los imprevistos y la
+supervisión, el proyecto, las comisiones y el
 marketing, los gastos generales, el IT, el crédito (desembolsos, intereses pagados y repagos) y el
 IUE. La suma da el precio máximo (USD 0,05; lo prueba `tests/test_decision.py`).
 

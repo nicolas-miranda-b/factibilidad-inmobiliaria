@@ -148,10 +148,11 @@ def quiebres_csv(res: Resultado, ruta: Path) -> Path:
             _celda(q.valor, 6),
             _celda(q.cambio, 6),
             _celda(q.cambio_relativo, 6),
+            "favorable" if q.favorable else "adverso",
         ]
         for q in res.quiebres
     ]
-    encabezado = ["variable", "nombre", "unidad", "base", "quiebre", "cambio", "cambio_relativo"]
+    encabezado = ["variable", "nombre", "unidad", "base", "quiebre", "cambio", "cambio_relativo", "sentido_buscado"]
     return _csv(ruta, encabezado, filas)
 
 
@@ -342,6 +343,7 @@ def resumen(res: Resultado) -> dict[str, Any]:
             "precio_m2": redondeo(eq.valor),
             "cambio_relativo": redondeo(eq.cambio_relativo, 6),
         },
+        "costos_agregados": {x.clave: round(x.precio, 2) for x in res.costos_agregados},
         "linea_base": {
             "incidencia": lb.incidencia,
             "precio_regla": round(lb.precio_regla, 2),

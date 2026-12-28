@@ -72,7 +72,18 @@ FIGURAS = (
     "estructura_capital.png",
     "cascada.png",
 )
-BLOQUES = ("titular", "", "ingles", "datos", "linea-base", "validacion", "sensibilidad", "riesgo", "decision")
+BLOQUES = (
+    "titular",
+    "",
+    "costos",
+    "ingles",
+    "datos",
+    "linea-base",
+    "validacion",
+    "sensibilidad",
+    "riesgo",
+    "decision",
+)
 
 plt.rcParams.update(
     {
@@ -149,8 +160,11 @@ def figura_flujos(res: Resultado, ruta: Path) -> None:
     n = len(f.meses)
     grupos: list[tuple[str, list[float]]] = [
         ("Cobros de ventas", [f.anticipos[t] + f.cuotas[t] + f.escrituras[t] for t in f.meses]),
-        ("Terreno", f.terreno),
-        ("Obra, proyecto y permisos", [f.construccion[t] + f.proyecto[t] for t in f.meses]),
+        ("Terreno y su compra", [f.terreno[t] + f.gastos_compra[t] for t in f.meses]),
+        (
+            "Obra, supervisión y proyecto",
+            [f.construccion[t] + f.imprevistos[t] + f.supervision[t] + f.proyecto[t] for t in f.meses],
+        ),
         (
             "Ventas, gastos e impuestos",
             [f.comisiones[t] + f.marketing[t] + f.gastos_generales[t] + f.it[t] + f.iue[t] for t in f.meses],
@@ -366,7 +380,17 @@ def figura_linea_base(res: Resultado, ruta: Path) -> None:
         eje.bar(x, alto, bottom=base, width=0.62, color=color, edgecolor=SUPERFICIE, linewidth=1.0)
         tope = base + max(alto, 0.0)
         texto = _miles_usd(alto) if x in (0, len(barras) - 1) else f"{'+' if alto >= 0 else '−'}{miles(abs(alto))}"
-        eje.text(x, tope + 25, texto, ha="center", va="bottom", fontsize=8.5, color=TINTA)
+        eje.text(
+            x,
+            tope + 25,
+            texto,
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+            color=TINTA,
+            zorder=4,
+            bbox={"boxstyle": "square,pad=0.1", "fc": SUPERFICIE, "ec": "none"},
+        )
         if x > 0:
             extremo = base if 0 < x < len(barras) - 1 else alto
             eje.plot([x - 1 + 0.31, x - 0.31], [extremo, extremo], color=TINTA_2, linewidth=0.7)
@@ -425,10 +449,11 @@ def figura_precio_tasa(res: Resultado, ruta: Path) -> None:
     )
     eje.axhline(lb.precio_pedido / 1e3, color=TINTA, linewidth=0.9)
     eje.text(
-        tasas[0],
+        tasas[-1],
         lb.precio_pedido / 1e3,
-        f" precio pedido: {usd_miles(lb.precio_pedido)}",
-        va="top",
+        f"precio pedido: {usd_miles(lb.precio_pedido)} ",
+        ha="right",
+        va="bottom",
         fontsize=7.5,
         color=TINTA,
     )
@@ -471,7 +496,7 @@ def figura_precio_tasa(res: Resultado, ruta: Path) -> None:
     eje.set_xlabel("Tasa exigida al capital propio (anual)")
     eje.set_ylabel("Precio máximo del terreno, miles de USD")
     _eje_limpio(eje, "both")
-    eje.legend(loc="upper right", frameon=False, fontsize=8, labelcolor=TINTA)
+    eje.legend(loc="lower left", frameon=False, fontsize=8, labelcolor=TINTA)
     _encabezado(
         figura,
         "Cuanto más se exige al capital, menos vale el lote; el crédito sostiene el precio",
@@ -525,15 +550,20 @@ def figura_escenarios(res: Resultado, ruta: Path) -> None:
     eje.set_yticks(y, [nombre for nombre, _ in filas])
     eje.tick_params(axis="y", labelsize=8.5, colors=TINTA)
     eje.set_ylim(-0.7, len(filas) - 0.1)
-    eje.set_xlim(min(0.0, min(valores)) * 1.15, max(valores) * 1.45)
+    eje.set_xlim(min(0.0, min(valores)) * 1.15, max(*valores, p.precio_terreno / 1e3) * 1.55)
     eje.xaxis.set_major_formatter(FuncFormatter(_miles_usd))
     eje.set_xlabel("Precio máximo del terreno, miles de USD (VAN del capital = 0 a la tasa exigida)")
     _eje_limpio(eje, "x")
     rechazos = sum(not e.conviene for e in res.escenarios if e.escenario.clave != "pesimista")
     simples = sum(e.escenario.clave != "pesimista" for e in res.escenarios)
+    titulo = (
+        f"{rechazos} de los {simples} escenarios adversos, solos, bajan el precio máximo por debajo del pedido"
+        if res.conviene
+        else f"Ya en el caso base el precio máximo queda {usd_miles(-res.holgura)} por debajo del pedido"
+    )
     _encabezado(
         figura,
-        f"{rechazos} de los {simples} escenarios adversos, solos, bajan el precio máximo por debajo del pedido",
+        titulo,
         f"Precio máximo del terreno con la tasa exigida de {_pct_limpio(p.tasa_exigida)} en cada escenario.",
     )
     _aviso(figura)
@@ -700,37 +730,50 @@ def _rotulo_tornado(b: BarraTornado) -> str:
 
 
 def _cambio(q: Quiebre) -> str:
-    """El cambio hasta el quiebre: «−4,9 %», «+9 meses» o «+5,3 pp»."""
+    """El cambio hasta el quiebre: «−4,9 %», «+9 meses», «−4 meses» o «+5,3 pp»."""
     if q.cambio is None or q.cambio_relativo is None:
         return "—"
     v = q.variable
     if v.relativo:
         return pct(q.cambio_relativo, signo=True)
     if v.entera:
-        return f"+{meses(q.cambio)}"
+        return f"{'+' if q.cambio > 0 else '−'}{meses(abs(q.cambio))}"
     return pp(q.cambio)
 
 
 def _frase_quiebre(q: Quiebre) -> str:
-    """El quiebre en palabras: «el precio de venta baja 4,9 % (a USD 1.336 por m² en vez de USD 1.405)»."""
+    """El quiebre en palabras: «el precio de venta baja 4,9 % (a USD 1.336 por m² en vez de USD 1.405)».
+
+    El verbo sale del signo del cambio: hacia lo adverso si el caso base conviene, hacia lo favorable si no.
+    """
     v = q.variable
     if q.valor is None:
-        return f"{v.nombre.lower()} no cruza cero antes de {_valor_variable(v, v.limite)}"
+        return f"{v.nombre.lower()} no cruza cero antes de {_valor_variable(v, q.limite)}"
     base, valor = _valor_variable(v, q.base), _valor_variable(v, q.valor)
+    cambio, relativo = q.cambio or 0.0, q.cambio_relativo or 0.0
+    sube = cambio > 0
     textos = {
         "precio_m2": (
-            f"el precio de venta baja {pct(abs(q.cambio_relativo or 0))} "
+            f"el precio de venta {'sube' if sube else 'baja'} {pct(abs(relativo))} "
             f"(a {valor}, el precio de equilibrio, en vez de {usd(q.base)})"
         ),
-        "costo_obra_m2": f"la obra cuesta {pct(q.cambio_relativo or 0)} más ({valor} en vez de {usd(q.base)})",
-        "absorcion": f"se venden {valor} en vez de {base} ({pct(q.cambio_relativo or 0, signo=True)})",
-        "meses_obra": f"la obra se atrasa {meses(q.cambio or 0)} ({valor} en vez de {base})",
-        "mes_inicio_preventa": (
-            f"la preventa empieza {meses(q.cambio or 0)} más tarde ({valor} en vez del {round(q.base)})"
+        "costo_obra_m2": (
+            f"la obra cuesta {pct(abs(relativo))} {'más' if sube else 'menos'} ({valor} en vez de {usd(q.base)})"
         ),
-        "descuento_preventa": f"el descuento de preventa sube a {valor} ({pp(q.cambio or 0)})",
-        "tasa_credito": f"la tasa del crédito sube a {valor} ({pp(q.cambio or 0)})",
-        "tasa_exigida": f"el desarrollador exige más de {valor} (es la TIR del capital)",
+        "absorcion": f"se venden {valor} en vez de {base} ({pct(relativo, signo=True)})",
+        "meses_obra": (
+            f"la obra {'se atrasa' if sube else 'termina'} {meses(abs(cambio))}{'' if sube else ' antes'} "
+            f"({valor} en vez de {base})"
+        ),
+        "mes_inicio_preventa": (
+            f"la preventa empieza {meses(abs(cambio))} {'más tarde' if sube else 'antes'} "
+            f"({valor} en vez del {round(q.base)})"
+        ),
+        "descuento_preventa": f"el descuento de preventa {'sube' if sube else 'baja'} a {valor} ({pp(cambio)})",
+        "tasa_credito": f"la tasa del crédito {'sube' if sube else 'baja'} a {valor} ({pp(cambio)})",
+        "tasa_exigida": (
+            f"el desarrollador {'exige más de' if sube else 'se conforma con'} {valor} (es la TIR del capital)"
+        ),
     }
     return textos[v.clave]
 
@@ -767,7 +810,7 @@ def _ventaja_del_credito(res: Resultado) -> str:
         f" Esa diferencia supone que al capital se le exige el mismo {_pct_limpio(p.tasa_exigida)} con deuda que sin "
         f"ella. Con deuda corre más riesgo: si se le exigiera {pct(tasa)}, el crédito ya no sumaría nada"
     )
-    if i.tir_capital is None:
+    if i.tir_capital is None or not res.conviene:
         return texto + "."
     veredicto = "seguiría conviniendo" if i.tir_capital > tasa else "ya no convendría"
     return texto + f", y al precio pedido {veredicto} (la TIR del capital es {pct(i.tir_capital)})."
@@ -802,7 +845,7 @@ def tabla_indicadores(res: Resultado) -> str:
 
 
 def _escalones(res: Resultado) -> list[str]:
-    """Los tres precios de la recomendación, de mayor a menor, con su probabilidad de llegar a la tasa exigida."""
+    """Los tres precios de la recomendación, con su probabilidad de llegar a la tasa exigida."""
     p, i, r, v = res.caso.parametros, res.base.indicadores, res.riesgo, res.veredicto
     eq, ped, conf = (v.escalon(k) for k in ("equilibrio", "pedido", "confianza"))
     tasa = _pct_limpio(p.tasa_exigida)
@@ -811,8 +854,13 @@ def _escalones(res: Resultado) -> list[str]:
     asimetrica = f"; con rangos asimétricos (más para perder que para ganar), en {pct(ped.prob_asimetrica, 0)}" + (
         f": con esa forma lo más probable es no llegar (el precio con 50 % de confianza baja a "
         f"{usd(mediana_asimetrica)}, debajo del pedido)."
-        if ped.prob_asimetrica < 0.5
+        if ped.prob_asimetrica < 0.5 <= ped.prob
         else "."
+    )
+    contra_pedido = (
+        ""
+        if v.conviene_caso_base
+        else f" Es {usd(-res.holgura)} menos de lo que pide el vendedor ({pct(-res.holgura / p.precio_terreno)})."
     )
     return [
         f"1. **{usd_redondo(eq.precio)} es el precio de equilibrio del caso base"
@@ -820,7 +868,7 @@ def _escalones(res: Resultado) -> list[str]:
         + f" ({usd(eq.precio)} con estos supuestos; {usd(eq.precio / p.superficie_lote_m2)} por m² de lote; "
         f"{pct(eq.precio / i.ingresos)} de las ventas). Si todo sale como en el caso base, con ese precio el capital "
         f"propio rinde exactamente la tasa exigida de {tasa} anual (el VAN del capital da 0); pagándolo, llega a la "
-        f"tasa exigida en {pct(eq.prob, 0)} de las simulaciones.",
+        f"tasa exigida en {pct(eq.prob, 0)} de las simulaciones." + contra_pedido,
         f"2. **Al precio que pide el vendedor, {usd(ped.precio)}, "
         f"{'conviene' if v.conviene_caso_base else 'no conviene'} en el caso base** (VAN del capital "
         f"{usd(i.van)}), y el capital llega a la tasa exigida en {pct(ped.prob, 0)} de las simulaciones" + asimetrica,
@@ -841,7 +889,14 @@ def _que_hacer(res: Resultado) -> str:
         + " y ".join(pct(g.indice.total, 0) for g in palancas)
         + " de la varianza del VAN (índices de Sobol)"
     )
-    if ped.prob < v.confianza_exigida:
+    if not v.conviene_caso_base:
+        accion = (
+            f"**Qué hacer.** No comprar al precio pedido. Con estos supuestos el lote vale hasta "
+            f"{usd_redondo(v.escalon('equilibrio').precio)}, y para tener {pct(v.confianza_exigida, 0)} de confianza, "
+            f"hasta {usd_redondo(conf.precio)}: ese es el rango para negociar. Antes de volver a la mesa, conviene "
+            "cerrar " + cerrar
+        )
+    elif ped.prob < v.confianza_exigida:
         accion = (
             f"**Qué hacer.** Negociar a la baja: al precio pedido la confianza es {pct(ped.prob, 0)} y llega a "
             f"{pct(v.confianza_exigida, 0)} recién en {usd_redondo(conf.precio)}. O, antes de firmar, cerrar " + cerrar
@@ -884,9 +939,19 @@ def bloque_recomendacion(res: Resultado) -> str:
         "",
         f"**El caso base.** Al precio pedido, el VAN del capital a {_pct_limpio(p.tasa_exigida)} es {usd(i.van)}; la "
         f"TIR del capital propio, {pct(i.tir_capital)}, y la del proyecto sin deuda, {pct(i.tir_proyecto)}; la "
-        f"utilidad sobre costo, {pct(i.utilidad_sobre_costo)}. La holgura hasta el equilibrio es de "
-        f"{usd(res.holgura)} ({pct(res.holgura / p.precio_terreno)} sobre el pedido). "
-        f"Sin el crédito constructor el equilibrio sería {usd(res.precio_maximo_sin_credito.precio)}"
+        f"utilidad sobre costo, {pct(i.utilidad_sobre_costo)}: "
+        + (
+            f"el proyecto gana plata, pero menos que el {_pct_limpio(p.tasa_exigida)} anual que exige el capital. "
+            if i.utilidad_neta > 0 and not res.conviene
+            else ("el capital llega a lo que exige. " if res.conviene else "el proyecto pierde plata. ")
+        )
+        + (
+            f"La holgura hasta el equilibrio es de {usd(res.holgura)} ({pct(res.holgura / p.precio_terreno)} sobre "
+            "el pedido). "
+            if res.conviene
+            else f"El precio pedido pasa el equilibrio en {usd(-res.holgura)}. "
+        )
+        + f"Sin el crédito constructor el equilibrio sería {usd(res.precio_maximo_sin_credito.precio)}"
         + (
             ", apenas por encima del pedido."
             if 0 <= res.precio_maximo_sin_credito.precio - p.precio_terreno < 0.1 * p.precio_terreno
@@ -902,14 +967,22 @@ def bloque_recomendacion(res: Resultado) -> str:
             else ""
         ),
         "",
-        "**Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si "
+        (
+            "**Qué lo haría rechazar.** Moviendo una variable a la vez, el VAN cruza cero si "
+            if res.conviene
+            else "**Qué haría falta para que convenga.** Moviendo una variable a la vez, el VAN llega a cero si "
+        )
         + " o si ".join(_frase_quiebre(q) for q in cercanos)
         + ". Son los quiebres más cercanos (tabla completa en [Sensibilidad](#sensibilidad)). "
-        f"{len(rechazos)} de los {len(simples)} escenarios adversos, solos, lo hacen rechazar"
         + (
-            f" (todos menos el de {', '.join(e.escenario.nombre.lower() for e in sostiene)})"
-            if sostiene and rechazos
-            else ""
+            f"{len(rechazos)} de los {len(simples)} escenarios adversos, solos, lo hacen rechazar"
+            + (
+                f" (todos menos el de {', '.join(e.escenario.nombre.lower() for e in sostiene)})"
+                if sostiene and rechazos
+                else ""
+            )
+            if res.conviene
+            else "Los escenarios adversos lo alejan más"
         )
         + f"; con los cuatro juntos el precio máximo es {usd(pesimista.precio_maximo.precio)}"
         + (" (ni regalado alcanza la tasa exigida)." if pesimista.precio_maximo.precio < 0 else "."),
@@ -917,6 +990,45 @@ def bloque_recomendacion(res: Resultado) -> str:
         frase_riesgo(res),
         "",
         tabla_indicadores(res),
+    ]
+    return "\n".join(lineas)
+
+
+def bloque_costos(res: Resultado) -> str:
+    """Los tres costos agregados: cuánto baja el precio máximo con cada uno y si dan vuelta el veredicto."""
+    p, pasos = res.caso.parametros, res.costos_agregados
+    antes, ahora = pasos[0].precio, pasos[-1].precio
+    pedido = p.precio_terreno
+
+    def dice(precio: float) -> str:
+        return "conviene" if precio >= pedido else "no conviene"
+
+    if dice(antes) == dice(ahora):
+        cambio = f"El veredicto en el caso base no cambia: al precio pedido {dice(ahora)} con y sin ellos."
+    else:
+        vuelta = next(x for x in pasos[1:] if dice(x.precio) == dice(ahora))
+        cambio = (
+            f"**Eso da vuelta el veredicto**: sin ellos, al precio pedido ({usd(pedido)}) {dice(antes)} en el caso "
+            f"base; con ellos, {dice(ahora)}. El cambio llega al sumar «{vuelta.nombre.lower()}»."
+        )
+    lineas = [
+        "La primera versión del caso no tenía imprevistos de obra, supervisión ni gastos de compra del lote. Al "
+        f"sumarlos, el precio máximo del terreno baja de {usd(antes)} a **{usd(ahora)}**. {cambio}",
+        "",
+        "| Paso | Supuesto | Precio máximo del terreno | Cambio | Al precio pedido |",
+        "|---|---:|---:|---:|:-:|",
+    ]
+    for x in pasos:
+        valor = "" if x.clave == pasos[0].clave else _pct_limpio(float(getattr(p, x.clave)))
+        cambio_usd = "" if x.clave == pasos[0].clave else ("+" if x.cambio > 0 else "") + usd(x.cambio)
+        lineas.append(_fila(x.nombre, valor, usd(x.precio), cambio_usd, dice(x.precio)))
+    lineas += [
+        "",
+        f"Los tres porcentajes son **supuestos de trabajo, no datos de mercado**: {_pct_limpio(p.imprevistos_pct)} y "
+        f"{_pct_limpio(p.supervision_pct)} del costo de obra, que se gastan con el avance, y "
+        f"{_pct_limpio(p.gastos_compra_pct)} del precio del lote, en el mes 0. Se cambian en `config.py` "
+        "(`imprevistos_pct`, `supervision_pct` y `gastos_compra_pct`) o en la hoja «Supuestos» de la planilla. El "
+        "crédito se sigue calculando sobre el costo de obra solo: estos costos los pone el capital propio.",
     ]
     return "\n".join(lineas)
 
@@ -938,11 +1050,13 @@ def bloque_ingles(res: Resultado) -> str:
         }
         nombre = nombres[q.variable.clave]
         if q.variable.entera:
-            return f"{nombre} slips {round(q.cambio or 0)} months"
+            n = round(q.cambio or 0)
+            return f"{nombre} {'slips' if n > 0 else 'is shortened by'} {abs(n)} months"
         if q.variable.relativo:
             rel = q.cambio_relativo or 0.0
             return f"{nombre} {'drop' if rel < 0 else 'rise'} {abs(rel) * 100:.1f} %"
-        return f"{nombre} rises {(q.cambio or 0) * 100:.1f} percentage points"
+        puntos = (q.cambio or 0) * 100
+        return f"{nombre} {'rises' if puntos > 0 else 'falls'} {abs(puntos):.1f} percentage points"
 
     palancas_en = {
         "precio_m2": "sale prices",
@@ -979,14 +1093,24 @@ def bloque_ingles(res: Resultado) -> str:
         f"peak equity {usd_en(i.exposicion_capital)}) and meets the hurdle in {pct_en(ped.prob)} of the draws "
         f"({pct_en(ped.prob_asimetrica)} if the ranges are skewed to the downside). A buyer who wants "
         f"{pct_en(v.confianza_exigida)} confidence should pay no more than about {usd_en_redondo(conf.precio)}"
-        + (": negotiate down, or first lock in " if ped.prob < v.confianza_exigida else "; before signing, lock in ")
+        + (
+            (": negotiate down, or first lock in " if ped.prob < v.confianza_exigida else "; before signing, lock in ")
+            if v.conviene_caso_base
+            else ": do not buy at the asking price; negotiate down, and lock in "
+        )
         + " and ".join(palancas_en[g.variable.clave] for g in palancas)
         + ", which explain "
         + " and ".join(pct_en(g.indice.total) for g in palancas)
         + " of the NPV variance (Sobol indices"
         + ("; interactions are small). " if interacciones < 0.1 else "). ")
-        + f"In the base case the deal is rejected if {en(cercanos[0])} or {en(cercanos[1])}; "
-        f"{rechazos} of the {simples} single adverse scenarios turn the NPV negative. The market rule of thumb "
+        + (
+            f"In the base case the deal is rejected if {en(cercanos[0])} or {en(cercanos[1])}; "
+            f"{rechazos} of the {simples} single adverse scenarios turn the NPV negative. "
+            if v.conviene_caso_base
+            else f"The deal would break even at the asking price if {en(cercanos[0])} or {en(cercanos[1])}. "
+        )
+        + f"Site contingency, supervision and closing costs are working assumptions, not market data; without them "
+        f"the break-even would be {usd_en(res.costos_agregados[0].precio)}. The market rule of thumb "
         f"(land = {lb.incidencia * 100:.0f} % of sales) would pay {usd_en(lb.precio_regla)}, "
         f"{usd_en(abs(lb.diferencia))} {'more' if lb.diferencia > 0 else 'less'} than the model: it ignores the time "
         "between paying for the land and collecting the sales, the absorption pace and the construction loan. "
@@ -1229,7 +1353,12 @@ def bloque_sensibilidad(res: Resultado) -> str:
     lineas += [
         "",
         "**Quiebres**: cuánto tiene que moverse cada variable, sola, para que el VAN del capital cruce cero al precio "
-        "pedido, de la más cercana a la más lejana (por cambio relativo).",
+        "pedido, de la más cercana a la más lejana (por cambio relativo). "
+        + (
+            "Como el caso base conviene, se buscan en el sentido adverso: qué lo haría rechazar."
+            if res.conviene
+            else "Como el caso base no conviene, se buscan en el sentido favorable: qué haría falta para que convenga."
+        ),
         "",
         "| # | Variable | Caso base | Quiebre | Cambio | Cambio relativo |",
         "|---:|---|---:|---:|---:|---:|",
@@ -1268,6 +1397,7 @@ def bloques(res: Resultado) -> dict[str, str]:
 
     contenido = {
         "": bloque_recomendacion(res),
+        "costos": bloque_costos(res),
         "ingles": bloque_ingles(res),
         "datos": bloque_datos(res),
         "linea-base": bloque_linea_base(res),
@@ -1314,6 +1444,10 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "## Recomendación",
         "",
         contenido[""],
+        "",
+        "## Imprevistos, supervisión y gastos de compra",
+        "",
+        contenido["costos"],
         "",
         "## Supuestos",
         "",

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from inmobiliario.analisis import Resultado
-from inmobiliario.config import Parametros
+from inmobiliario.config import VARIABLES, Parametros
 from inmobiliario.flujos import TOLERANCIA_VAN, flujos
-from inmobiliario.sensibilidad import aplicar, con_valor, van_con
+from inmobiliario.sensibilidad import aplicar, con_valor, quiebres, van_con
 
 
 def test_precio_y_costo_se_mueven_lo_mismo_en_el_tornado(resultado: Resultado) -> None:
@@ -39,12 +41,25 @@ def test_cada_escenario_adverso_baja_el_van(resultado: Resultado) -> None:
     assert pesimista.van == min(e.van for e in resultado.escenarios)
 
 
-def test_en_cada_quiebre_el_van_cruza_cero(parametros: Parametros, resultado: Resultado) -> None:
-    for q in resultado.quiebres:
+@pytest.mark.parametrize("conviene", [False, True])
+def test_en_cada_quiebre_el_van_cruza_cero(conviene: bool, parametros: Parametros, resultado: Resultado) -> None:
+    """Al precio pedido (no conviene: se busca lo que haría falta) y a uno menor (conviene: qué lo rechaza)."""
+    if conviene:
+        parametros = replace(parametros, precio_terreno=300_000.0)
+        lista = quiebres(parametros, VARIABLES, resultado.caso.analisis.pasos_quiebre)
+    else:
+        lista = list(resultado.quiebres)
+    signo = 1 if conviene else -1  # el del VAN del caso base
+    assert signo * flujos(parametros).indicadores.van > 0
+    for q in lista:
         v = q.variable
         assert q.valor is not None, v.clave
+        assert q.favorable != conviene
+        # Hacia lo adverso si conviene; hacia lo favorable si no.
+        assert (q.valor - q.base) * v.sentido * signo > 0, v.clave
         if v.entera:
-            assert van_con(parametros, v, q.valor) < 0 <= van_con(parametros, v, q.valor - v.sentido)
+            assert signo * van_con(parametros, v, q.valor) <= 0
+            assert signo * van_con(parametros, v, q.valor - signo * v.sentido) >= 0
         else:
             # A la escala de la variable, el VAN en el quiebre es 0 (lo que queda es la bisección).
             assert abs(van_con(parametros, v, q.valor)) < 1.0, v.clave
@@ -54,14 +69,14 @@ def test_en_cada_quiebre_el_van_cruza_cero(parametros: Parametros, resultado: Re
                 < 0
                 < van_con(parametros, v, q.valor - v.sentido * paso)
             )
-        # Es el primer cruce: entre la base y el quiebre el VAN no es negativo.
+        # Es el primer cruce: entre la base y el quiebre el VAN no cambia de signo.
         for k in range(1, 20):
             intermedio = q.base + (q.valor - q.base) * k / 20
             if v.entera:
                 intermedio = round(intermedio)
                 if intermedio == q.valor:
                     continue
-            assert van_con(parametros, v, intermedio) >= -TOLERANCIA_VAN, (v.clave, intermedio)
+            assert signo * van_con(parametros, v, intermedio) >= -TOLERANCIA_VAN, (v.clave, intermedio)
 
 
 def test_el_quiebre_de_la_tasa_exigida_es_la_tir(resultado: Resultado) -> None:
@@ -73,7 +88,8 @@ def test_el_equilibrio_es_el_quiebre_del_precio(resultado: Resultado) -> None:
     q = next(q for q in resultado.quiebres if q.variable.clave == "precio_m2")
     assert resultado.equilibrio.valor == q.valor
     assert resultado.equilibrio.cambio_relativo is not None
-    assert resultado.equilibrio.cambio_relativo < 0
+    # Si al precio pedido no conviene, el equilibrio pide vender más caro; si conviene, aguanta una baja.
+    assert (resultado.equilibrio.cambio_relativo > 0) == (not resultado.conviene)
 
 
 def test_quiebres_ordenados_del_mas_cercano_al_mas_lejano(resultado: Resultado) -> None:

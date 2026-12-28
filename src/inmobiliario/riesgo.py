@@ -174,8 +174,9 @@ def precio_maximo_por_tramos(p: Parametros, f: FlujosMensuales) -> float:
     """El precio máximo del terreno, cerrado también cuando la utilidad cambia de signo.
 
     El VAN es lineal por tramos en el precio del terreno ``T``, con un solo quiebre donde la
-    utilidad se hace cero (``docs/metodo.md`` §3): cada dólar de terreno baja el VAN un dólar y,
-    mientras hay utilidad, ahorra ``IUE · d`` de impuesto al cierre. Con ``x = T − T₀``:
+    utilidad se hace cero (``docs/metodo.md`` §3): cada dólar de terreno, con sus gastos de compra ``g``,
+    baja el VAN ``1 + g`` dólares y, mientras hay utilidad, ahorra ``IUE · d`` de impuesto al cierre sobre
+    lo mismo. Con ``x = (1 + g)(T − T₀)``:
 
         VAN(x) = VAN₀ − x − IUE · d · (max(0, U₀ − x) − max(0, U₀))
 
@@ -186,9 +187,8 @@ def precio_maximo_por_tramos(p: Parametros, f: FlujosMensuales) -> float:
     i = f.indicadores
     ahorro = p.iue * (1 + tasa_mensual(p.tasa_exigida)) ** -i.mes_cierre
     con_utilidad = (i.van - ahorro * (i.utilidad - max(0.0, i.utilidad))) / (1 - ahorro)
-    if con_utilidad < i.utilidad:
-        return p.precio_terreno + con_utilidad
-    return p.precio_terreno + i.van + ahorro * max(0.0, i.utilidad)
+    x = con_utilidad if con_utilidad < i.utilidad else i.van + ahorro * max(0.0, i.utilidad)
+    return p.precio_terreno + x / (1 + p.gastos_compra_pct)
 
 
 def caja_acumulada(flujo: Sequence[float]) -> list[float]:
